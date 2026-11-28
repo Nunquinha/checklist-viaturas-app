@@ -121,7 +121,7 @@ function derPdf(Pdf, {logo, now, demo, date}, title, summary) {
       doc.setDrawColor('#dfe5df');
       doc.line(15,283,195,283);
       font(8,false,'#52655a');
-      doc.text('Fonte: Checklist Diário · Desenvolvido por Vinicius Vaz Vieira',15,288);
+      doc.text('Fonte: Checklist Diário',15,288);
       doc.text(page+' / '+pages,195,288,{align:'right'});
     }
     return doc;
