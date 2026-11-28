@@ -33,7 +33,7 @@ const initial = {
   items:[{id:'1',title:'Pneus — exemplo',scope:'all',critical:true,active:true},{id:'2',title:'Luzes e sinalização — exemplo',scope:'all',critical:true,active:true},{id:'3',title:'Cabo e gancho — exemplo',scope:'s:2',critical:true,active:true}],
   records:[]
 };
-let state, resumed = null, shown = [], pads = {};
+let state, resumed = null, shown = [], dailyControls = [], pads = {};
 try { state = JSON.parse(localStorage.getItem(key)) || initial; } catch { state = initial; }
 function save(next) {
   try {
@@ -172,6 +172,11 @@ function refresh() {
   window.ChecklistMileageUI?.render();
   renderOperatorAdmin();
   refreshOperatorChoices();
+  if (window.checklistCloud?.vehicle) {
+    byId('vehicles').replaceChildren();
+    byId('items').replaceChildren();
+    return;
+  }
   ChecklistFleet.syncFilter(state.vehicles);
   const fleetRows=ChecklistFleet.ordered(state.vehicles,ChecklistFleet.selected());
   for(const [area,list] of [['vehicles',fleetRows],['items',state.items]]) {
@@ -315,8 +320,15 @@ function renderChecks() {
     const control=fields['check-'+result.id];
     if(control){control.value=result.value;fields['note-'+result.id].value=result.note;}
   });
+  dailyControls=[];
+  const previousById=new Map(prior.map(result=>[result.id,result]));
   byId('checks').querySelectorAll('fieldset').forEach((group,index)=>{
-    const item=shown[index], previous=prior.find(result=>result.id===item.id);
+    const item=shown[index], previous=previousById.get(item.id);
+    const radios=Array.from(group.querySelectorAll('.choices input'));
+    radios[0].required=true;
+    const note=group.querySelector('.daily-note input');
+    const entry={item,radios,note,found:null};
+    dailyControls.push(entry);
     if (item.general) return;
     const label=document.createElement('label'), found=document.createElement('input');
     label.className='daily-quantity';
@@ -325,7 +337,8 @@ function renderChecks() {
     found.type='number';found.min='0';found.max='9999';found.step='1';found.inputMode='numeric';
     found.value=previous?.found||'';
     label.append(found);
-    group.querySelector('.daily-note').before(label);
+    entry.found=found;
+    note.parentElement.before(label);
     placeChecklistReference(group,item,'.daily-requirement');
   });
   update();
@@ -343,12 +356,9 @@ function update() {
   fields.km.required=fields.fuel.required=true;
   checkOdometer();
   let answered=0, critical=false;
-  shown.forEach(item=>{
-    const controls=[...handover.querySelectorAll('[name="check-'+item.id+'"]')];
-    const value=controls.find(control=>control.checked)?.value;
-    const note=fields['note-'+item.id], found=fields['found-'+item.id];
+  for (const {item,radios,note,found} of dailyControls) {
+    const value=radios.find(control=>control.checked)?.value;
     const exception=isNonconforming(value);
-    controls[0].required=true;
     if (found) {
       if (exception && found.disabled && Number(item.expected)===1 && found.value==='') found.value='0';
       found.parentElement.hidden=!exception;
@@ -359,7 +369,7 @@ function update() {
     note.required=exception;
     if(value)answered++;
     if(item.critical&&exception)critical=true;
-  });
+  }
   byId('progress').textContent=answered+' de '+shown.length+' conferidos';
   byId('critical').hidden=!critical;
   const roles=solo?['operator']:['outgoing','incoming'];
@@ -574,7 +584,6 @@ handover.addEventListener('input',event=>{
   handoverStarted??=Date.now();
   if (event.target.type!=='radio' && event.target.type!=='checkbox' && event.target.tagName!=='SELECT') saveDailyDraft();
 });
-handover.addEventListener('input',event=>{if(event.target.name?.startsWith('found-'))update();});
 fields.vehicle.onchange=()=>{fields.coverage.checked=false;refreshOperatorChoices(true);byId('checks').replaceChildren();shown=[];buildPads([]);renderChecks();};
 fields.coverage.onchange=()=>refreshOperatorChoices();
 handover.addEventListener('change',event=>{if(event.target!==fields.vehicle){if(!event.target.name?.startsWith('note-'))buildPads([]);update();}});
