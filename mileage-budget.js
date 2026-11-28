@@ -80,8 +80,9 @@
       if(id&&seen.has(id))continue;
       if(id)seen.add(id);
       const km=whole(record.km),before=previous.get(record.prefix);
-      previous.set(record.prefix,km);
-      if(at>=from && km!==null && before!=null && km>=before)
+      const valid=km!==null && (before==null || km>=before);
+      previous.set(record.prefix,valid?km:null);
+      if(at>=from && valid && before!=null)
         totals.set(record.prefix,(totals.get(record.prefix)??0)+km-before);
     }
     return totals;
