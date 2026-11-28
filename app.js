@@ -611,6 +611,8 @@ function updateDailyCooldown(now=Date.now()) {
 }
 function latestOdometer(prefix) {
   let previous=state.lastDailyOdometer?.[prefix];
+  const central=state.centralDailyOdometer;
+  if (central?.prefix===prefix && (!previous || central.at>=previous.at)) previous=central;
   for (const record of state.records) {
     if (record.prefix!==prefix || record.mode==='deferred' || String(record.km??'').trim()==='') continue;
     const km=Number(record.km), at=Date.parse(record.inspected||record.exchange);
@@ -621,6 +623,11 @@ function latestOdometer(prefix) {
 function checkOdometer() {
   const previous=latestOdometer(fields.vehicle.value||window.checklistCloud?.vehicle||resumed?.prefix);
   const difference=previous ? fields.km.valueAsNumber-previous.km : NaN;
+  const reference=byId('odometer-reference');
+  const referenceText=previous ? 'Última leitura: '+new Intl.NumberFormat('pt-BR').format(previous.km)+' km' :
+    window.checklistCloud?.vehicle ? 'Sem leitura anterior disponível neste aparelho.' : '';
+  if (reference.textContent!==referenceText) reference.textContent=referenceText;
+  reference.hidden=!referenceText;
   const message=difference<0 ? 'Informe um odômetro igual ou maior que a leitura anterior ('+previous.km+' km).' :
     difference>200 ? 'Atenção: '+difference+' km acima da última leitura ('+previous.km+' km). Confira o odômetro.' : '';
   const notice=byId('odometer-notice');

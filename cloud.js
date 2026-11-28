@@ -280,7 +280,9 @@
     try {
       await restoreDailyHistory(syncSuffix);
       const version = state.catalogLoaded?state.version:null;
-      const {user,catalog:central,renewedSession} = await rpcSync('bootstrap',{version,rememberVehicle:true});
+      const {user,catalog:central,renewedSession,vehicleOdometer} = await rpcSync('bootstrap',{
+        version,rememberVehicle:true,readVehicleOdometer:isVehicleSession()
+      });
       if (session.user.role!==user.role || session.user.prefix!==user.prefix) {
         const updated = {...session,user,...renewedSession};
         localStorage.setItem(SESSION_KEY,JSON.stringify(updated));
@@ -292,6 +294,15 @@
         const updated = {...session,...renewedSession};
         localStorage.setItem(SESSION_KEY,JSON.stringify(updated));
         session = updated;
+      }
+      if (isVehicleSession() && Number.isSafeInteger(vehicleOdometer?.km) && vehicleOdometer.km>=0 && Number.isFinite(vehicleOdometer.at)) {
+        const previous=state.centralDailyOdometer;
+        if (previous?.prefix!==user.prefix || previous.km!==vehicleOdometer.km || previous.at!==vehicleOdometer.at) {
+          const next={...state,centralDailyOdometer:{prefix:user.prefix,km:vehicleOdometer.km,at:vehicleOdometer.at}};
+          write(next);
+          state=next;
+          checkOdometer();
+        }
       }
       const local = state;
       if (local.dirty) {
