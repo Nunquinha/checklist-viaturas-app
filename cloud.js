@@ -392,7 +392,7 @@
       updateStatus('Atualizando histórico do Drive…');
       refreshPendingQueue();
       let cursor, head, reachedCheckpoint = false;
-      const reconcileReadings = state.dailyReadingRevision !== 2;
+      const reconcileReadings = state.dailyReadingRevision !== 3;
       const checkpoint = reconcileReadings ? null : state.historyCheckpoint;
       const fortnightIds = new Set(localFortnight.map(record=>record.id));
       const incidentIds = new Set(localIncident.map(record=>record.id));
@@ -441,7 +441,7 @@
         cursor = batch.cursor;
       } while(cursor>0 && !reachedCheckpoint);
       if (reconcileReadings || (head && head!==checkpoint)) {
-        const next = {...state,historyCheckpoint:head ?? checkpoint,dailyReadingRevision:2};
+        const next = {...state,historyCheckpoint:head ?? checkpoint,dailyReadingRevision:3};
         write(next);
         state = next;
       }
