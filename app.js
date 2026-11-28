@@ -345,6 +345,7 @@ function renderChecks() {
 }
 const isNonconforming = value => value==='Não Conforme'||value==='Problema';
 function update() {
+  updateDailyCooldown();
   const solo=fields.solo.checked;
   byId('handover-pair').hidden=solo;
   byId('handover-solo-operator').hidden=byId('handover-solo-reason').hidden=!solo;
@@ -591,6 +592,23 @@ handover.addEventListener('change',()=>{
   handoverStarted??=Date.now();
   saveDailyDraft();
 });
+const dailyCooldownMs = 30 * 60 * 1000;
+let dailyCooldownTimer;
+function updateDailyCooldown(now=Date.now()) {
+  clearTimeout(dailyCooldownTimer);
+  const prefix=window.checklistCloud?.vehicle;
+  const completedAt=prefix ? state.lastDailyOdometer?.[prefix]?.at : null;
+  const remaining=Number.isFinite(completedAt) ? Math.max(0,completedAt+dailyCooldownMs-now) : 0;
+  const notice=byId('daily-cooldown');
+  const locked=remaining>0;
+  const minutes=Math.ceil(remaining/60000);
+  notice.hidden=!locked;
+  const message=locked?'Checklist diário salvo. Novo envio disponível em '+minutes+(minutes===1?' minuto.':' minutos.'):'';
+  if (notice.textContent!==message) notice.textContent=message;
+  byId('submit').disabled=locked;
+  if (locked) dailyCooldownTimer=setTimeout(updateDailyCooldown,(remaining-1)%60000+1);
+  return locked;
+}
 function latestOdometer(prefix) {
   let previous=state.lastDailyOdometer?.[prefix];
   for (const record of state.records) {
@@ -614,7 +632,7 @@ function checkOdometer() {
 fields.km.addEventListener('input',checkOdometer);
 handover.onsubmit=event=>{
   event.preventDefault();
-  if (window.checklistCloud?.isEngineerPreview) return;
+  if (window.checklistCloud?.isEngineerPreview || updateDailyCooldown()) return;
   const data=Object.fromEntries(new FormData(handover)), now=new Date().toISOString();
   const solo=fields.solo.checked;
   const outgoing=(data.outgoing||'').trim(), incoming=(data.incoming||'').trim();
