@@ -628,10 +628,11 @@ function checkOdometer() {
     window.checklistCloud?.vehicle ? 'Sem leitura anterior disponível neste aparelho.' : '';
   if (reference.textContent!==referenceText) reference.textContent=referenceText;
   reference.hidden=!referenceText;
-  const message=difference<0 ? 'Informe um odômetro igual ou maior que a leitura anterior ('+previous.km+' km).' :
-    difference>200 ? 'Atenção: '+difference+' km acima da última leitura ('+previous.km+' km). Confira o odômetro.' : '';
+  const formatKm=km=>km.toLocaleString('pt-BR');
+  const message=difference<0 ? 'Leitura menor que a anterior. Confira o painel. A última leitura foi '+formatKm(previous.km)+' km.' :
+    difference>200 ? 'Atenção: '+formatKm(difference)+' km de diferença. Você digitou '+formatKm(fields.km.valueAsNumber)+' km. A leitura anterior foi '+formatKm(previous.km)+' km. Confira o número no painel da viatura.' : '';
   const notice=byId('odometer-notice');
-  notice.textContent=message;
+  if (notice.textContent!==message) notice.textContent=message;
   notice.hidden=!message;
   fields.km.setCustomValidity(difference<0?message:'');
   return {difference,message};
@@ -656,7 +657,7 @@ handover.onsubmit=event=>{
   if(results.some(item=>isNonconforming(item.value)&&!item.note))return alert('Informe o motivo de cada não conformidade.');
   const odometer=checkOdometer();
   if (odometer.difference<0) { fields.km.reportValidity(); return; }
-  if (odometer.difference>200 && !confirm(odometer.message+' A leitura está correta?')) { fields.km.focus(); return; }
+  if (odometer.difference>200 && !confirm(odometer.message+'\n\nConfirme apenas se você conferiu o odômetro da viatura.')) { fields.km.focus(); return; }
   const startedAt=handoverStarted??Date.now();
   const savedSignatures=padImages(pads);
   // Use the existing single-signer format so installations can sync with either server revision.
