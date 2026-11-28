@@ -848,7 +848,7 @@ function startPanel() {
         sessionToken = active.token;
         accessScope = null;
       }
-      const bootstrap=await rpc(active.token,'bootstrap',{version:budgetVersion});
+      const bootstrap=await rpc(active.token,'bootstrap',{version:budgetVersion,readOdometerCorrections:true});
       if(session()?.token!==active.token)return;
       const user=bootstrap.user;
       if (!permitted(user)) {
@@ -907,6 +907,10 @@ function startPanel() {
           render();
         }
       } while (cursor>0);
+      for(const correction of bootstrap.odometerCorrections||[]){
+        const record=nextRecords.get(correction.id);
+        if(record?.prefix===correction.prefix)nextRecords.set(record.id,{...record,km:correction.km});
+      }
       loadRecords(nextRecords);
       checkpoint = head ?? checkpoint;
       syncedAt = Date.now();

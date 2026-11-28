@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#202e25">
 <link rel="manifest" href="manifest.webmanifest">
 <title>DER · Checklist de viaturas</title>
-<link rel="stylesheet" href="app.css?v=v77">
+<link rel="stylesheet" href="app.css?v=v78">
 <div class="shell" id="shell">
 <aside class="sidebar" id="sidebar">
 <button class="menu-toggle" type="button" id="close-menu">Fechar menu</button>
@@ -124,11 +124,16 @@
 <article><h2>Conceder ou alterar acesso</h2><form id="access-form">
 <label>E-mail do usuário<input name="email" required type="email" maxlength="254" autocomplete="off"></label>
 <label>Perfil<select name="role"><option value="viewer">Consulta e relatórios</option><option value="engineer">Engenheiro · cadastros, históricos, PDF e Excel</option><option value="manager">Gestão de cadastros e checklists</option></select></label>
+<label class="check"><input type="checkbox" name="odometerEditor" value="true"> Pode corrigir odômetro</label>
 <label id="access-scope">Viatura para consulta<select name="prefix"><option value="">Toda a frota</option></select></label>
 <button class="primary">Salvar permissão</button></form></article>
 <article><h2>Usuários com acesso adicional</h2><div id="access-list" aria-live="polite"></div></article></section>
 </main></div></div>
 <section id="report-print" hidden><div class="actions report-tools"><button type="button" id="close-report">Voltar ao histórico</button><button type="button" id="print-report">Imprimir / salvar em PDF</button></div><div id="report-content"></div></section>
+<dialog id="odometer-edit" aria-labelledby="odometer-edit-title"><h2 id="odometer-edit-title">Corrigir odômetro</h2><p id="odometer-edit-summary"></p>
+<form id="odometer-edit-form"><label>Leitura correta (km)<input name="km" type="number" min="0" step="1" inputmode="numeric" required></label>
+<label>Motivo da correção<input name="reason" maxlength="300" required></label><p id="odometer-edit-status" role="alert"></p>
+<div class="actions"><button type="button" onclick="this.closest('dialog').close()">Cancelar</button><button class="primary" id="odometer-edit-save" type="submit">Salvar correção</button></div></form></dialog>
 <dialog id="photo-dialog" aria-labelledby="photo-title"><div class="split"><strong id="photo-title"></strong><form method="dialog"><button>Fechar</button></form></div><img id="photo-full" alt=""></dialog>
 <dialog id="signature-dialog" aria-labelledby="signature-title" aria-describedby="signature-help">
 <div><h2 id="signature-title">Assinatura</h2><p id="signature-person" hidden></p><p id="signature-help">Assine com o dedo ou caneta.</p></div>
@@ -136,23 +141,23 @@
 <div class="actions"><button type="button" id="signature-cancel">Cancelar</button><button type="button" id="signature-clear">Limpar</button><button type="button" class="primary" id="signature-confirm" disabled>Confirmar</button></div>
 </dialog>
 <dialog id="install-dialog" aria-labelledby="install-title"><h2 id="install-title">Instalar Checklist DER</h2><p id="install-instructions"></p><form method="dialog"><button>Fechar</button></form></dialog>
-<script src="mileage-budget.js?v=v77"></script>
-<script src="fleet-export.js?v=v77"></script>
-<script src="app.js?v=v77"></script>
-<script src="quinzenal.js?v=v77"></script>
-<script src="relatorios.js?v=v77"></script>
-<script src="xlsx.js?v=v77"></script>
-<script src="ocorrencias.js?v=v77"></script>
-<script src="catalog-sync.js?v=v77"></script>
-<script src="cloud.js?v=v77"></script>
-<script src="instalar.js?v=v77"></script>
-<script src="register-sw.js?v=v77"></script>
-<script src="catalog-import.js?v=v77"></script>
+<script src="mileage-budget.js?v=v78"></script>
+<script src="fleet-export.js?v=v78"></script>
+<script src="app.js?v=v78"></script>
+<script src="quinzenal.js?v=v78"></script>
+<script src="relatorios.js?v=v78"></script>
+<script src="xlsx.js?v=v78"></script>
+<script src="ocorrencias.js?v=v78"></script>
+<script src="catalog-sync.js?v=v78"></script>
+<script src="cloud.js?v=v78"></script>
+<script src="instalar.js?v=v78"></script>
+<script src="register-sw.js?v=v78"></script>
+<script src="catalog-import.js?v=v78"></script>
 </html>
 
-<script src="operators-import.js?v=v77"></script>
+<script src="operators-import.js?v=v78"></script>
 
 <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
-<script src="operators-export.js?v=v77"></script>
+<script src="operators-export.js?v=v78"></script>
 
-<script src="mileage-ui.js?v=v77"></script>
+<script src="mileage-ui.js?v=v78"></script>

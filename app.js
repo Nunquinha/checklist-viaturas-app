@@ -680,6 +680,30 @@ handover.onsubmit=event=>{
   if(window.checklistCloud) window.checklistCloud.recordSaved('Checklist diário concluído e salvo');
   else byId('notice').textContent='Checklist diário concluído e salvo neste aparelho.';
 };
+const odometerEdit=byId('odometer-edit');
+const odometerEditForm=byId('odometer-edit-form');
+let odometerRecord=null;
+function openOdometerEdit(record) {
+  odometerRecord=record;
+  odometerEditForm.reset();
+  byId('odometer-edit-summary').textContent=record.prefix+' · '+time(record.inspected)+' · '+record.km+' km registrados';
+  byId('odometer-edit-status').textContent='';
+  odometerEdit.showModal();
+}
+odometerEditForm.onsubmit=async event=>{
+  event.preventDefault();
+  if (!odometerRecord || !window.checklistCloud?.canCorrectOdometer) return;
+  const saveButton=byId('odometer-edit-save');
+  saveButton.disabled=true;
+  try {
+    await window.checklistCloud.correctOdometer(odometerRecord,odometerEditForm.elements.km.valueAsNumber,odometerEditForm.elements.reason.value.trim());
+    odometerEdit.close();
+    historyView();
+    window.ChecklistMileageUI?.render();
+  } catch(error) {
+    byId('odometer-edit-status').textContent=error.message;
+  } finally {saveButton.disabled=false;}
+};
 function historyView() {
   refreshHistoryOptions('daily',state.records);
   const visible=state.records.map((record,index)=>({record,index})).filter(({record})=>historyIncludes(record,'daily'));
@@ -692,6 +716,8 @@ function historyView() {
     const people=solo?'Operador: '+escape(record.operator):'Entrega: '+escape(record.outgoing)+'<br>Recebe: '+escape(record.incoming);
     return '<details data-history-id="'+escape(record.id)+'"'+(openRecords.has(record.id)?' open':'')+'><summary>'+escape(record.prefix)+' · '+status+'<br><span class="muted">'+time(record.exchange)+'</span></summary><p>'+people+'</p>'+
       (record.inspected?'<p>Conferência: '+time(record.inspected)+' · '+escape(record.km)+' km · '+escape(record.fuel)+'</p>':'')+
+      (record.inspected && record.cloudSaved && window.checklistCloud?.canCorrectOdometer ?
+        '<button type="button" data-odometer-record="'+index+'">Corrigir odômetro</button>' : '')+
       (record.coverage?.length?'<p>Operador substituto: '+record.coverage.map(role=>escape(record[role])).join(', ')+'</p>':'')+
       (record.reason?'<p>Justificativa: '+escape(record.reason)+'</p>':'')+
       (record.lateReason?'<p>Conferência após a troca · '+escape(record.lateReason)+'</p>':'')+
@@ -703,7 +729,9 @@ function historyView() {
       Object.entries(record.signatures).map(([role,url])=>'<p>'+ (solo?'Operador':role==='outgoing'?'Quem entrega':'Quem recebe')+'<img class="record-image" alt="Assinatura registrada" src="'+escape(url)+'"></p>').join('')+
       (record.mode==='deferred'&&!done?'<button type="button" data-record="'+index+'">Fazer checklist agora</button>':'')+'</details>';
   }).join(''):'<article>Nenhuma passagem registrada.</article>';
-  byId('records').querySelectorAll('button').forEach(button=>button.onclick=()=>{
+  target.querySelectorAll('[data-odometer-record]').forEach(button=>button.onclick=()=>
+    openOdometerEdit(state.records[Number(button.dataset.odometerRecord)]));
+  target.querySelectorAll('[data-record]').forEach(button=>button.onclick=()=>{
     if(!confirm('Abrir a pendência? O formulário atual será substituído.'))return;
     resumed=state.records[Number(button.dataset.record)];
     handover.reset();handoverStarted=null;refresh();fields.vehicle.value=resumed.prefix;fields.vehicle.disabled=true;

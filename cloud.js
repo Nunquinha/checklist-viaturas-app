@@ -131,6 +131,22 @@
     setTimeout(() => { scheduled = false; sync(); },250);
   }
 
+  async function applyOdometerCorrections(accountKey,corrections) {
+    const byId=new Map(corrections.map(correction=>[correction.id,correction]));
+    const changed=state.records.flatMap(record=>{
+      const correction=byId.get(record.id);
+      return record.cloudSaved && correction?.prefix===record.prefix && (!record.odometerCorrectedAt || record.odometerCorrectedAt<correction.at) && Number(record.km)!==correction.km ?
+        [{...record,km:correction.km,odometerCorrectedAt:correction.at}] : [];
+    });
+    if (!changed.length) return;
+    await dailyHistory(accountKey,changed);
+    if (suffix()!==accountKey || !active()) return;
+    const replacements=new Map(changed.map(record=>[record.id,record]));
+    const next={...state,records:state.records.map(record=>replacements.get(record.id)??record)};
+    write(next);
+    state=next;
+  }
+
   function recordSaved(label) {
     const message = byId('notice');
     savedNotice = label+' no aparelho. '+(navigator.onLine
@@ -169,6 +185,14 @@
     get canReport(){ return active() && !isVehicleSession(); },
     get canExportExcel(){ return active() && !isVehicleSession(); },
     get canReadHistory(){ return active() && !isVehicleSession(); },
+    get canCorrectOdometer(){ return active() && Boolean(session.user.owner || session.user.odometerEditor); },
+    async correctOdometer(record,km,reason) {
+      const key=suffix();
+      const correction=await rpc('correctOdometer',{id:record.id,prefix:record.prefix,expected:Number(record.km),km,reason});
+      if (key!==suffix() || !active()) throw Error('A conta mudou durante a correção.');
+      await applyOdometerCorrections(key,[correction]);
+      schedule();
+    },
     get canDeleteCatalog(){ return active() && Boolean(session.user.owner); },
     get canDeleteFortnight(){ return active() && Boolean(session.user.owner); },
     get canDeleteIncident(){ return active() && Boolean(session.user.owner); },
@@ -280,8 +304,8 @@
     try {
       await restoreDailyHistory(syncSuffix);
       const version = state.catalogLoaded?state.version:null;
-      const {user,catalog:central,renewedSession,vehicleOdometer} = await rpcSync('bootstrap',{
-        version,rememberVehicle:true,readVehicleOdometer:isVehicleSession()
+      const {user,catalog:central,renewedSession,vehicleOdometer,odometerCorrections} = await rpcSync('bootstrap',{
+        version,rememberVehicle:true,readVehicleOdometer:isVehicleSession(),readOdometerCorrections:!isVehicleSession()
       });
       if (session.user.role!==user.role || session.user.prefix!==user.prefix) {
         const updated = {...session,user,...renewedSession};
@@ -290,8 +314,8 @@
         again = true;
         return;
       }
-      if (renewedSession) {
-        const updated = {...session,...renewedSession};
+      if (renewedSession || Boolean(session.user.odometerEditor)!==Boolean(user.odometerEditor)) {
+        const updated = {...session,user,...renewedSession};
         localStorage.setItem(SESSION_KEY,JSON.stringify(updated));
         session = updated;
       }
@@ -445,6 +469,8 @@
         write(next);
         state = next;
       }
+      if (Array.isArray(odometerCorrections) && odometerCorrections.length)
+        await applyOdometerCorrections(syncSuffix,odometerCorrections);
       const [pendingFortnight,pendingIncident]=await Promise.all([inspections(),incidents()]);
       again ||= state.dirty || state.records.some(record=>!record.cloudSaved) ||
         pendingFortnight.some(record=>!record.cloudSaved) || pendingIncident.some(record=>!record.cloudSaved);
@@ -489,7 +515,7 @@
       const revoke = document.createElement('button');
       const labels = {manager:'Gestão',viewer:'Consulta e relatórios',engineer:'Engenheiro'};
       details.textContent = entry.email+' · '+labels[entry.role]+
-        (entry.prefix?' · '+entry.prefix:' · Toda a frota');
+        (entry.prefix?' · '+entry.prefix:' · Toda a frota')+(entry.odometerEditor?' · Pode corrigir odômetro':'');
       revoke.textContent = 'Revogar';
       revoke.type = 'button';
       revoke.onclick = async () => {
