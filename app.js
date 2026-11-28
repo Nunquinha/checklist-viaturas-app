@@ -301,7 +301,7 @@ catalog.onsubmit=async event=>{
 };
 const vehicleDailyChecks = [
   {id:'daily-vehicle-condition',title:'Condição da viatura',general:true},
-  {id:'daily-vehicle-cleanliness',title:'Limpeza da viatura',general:true}
+  {id:'daily-vehicle-cleanliness',title:'Limpeza interna da viatura',general:true}
 ];
 function renderChecks() {
   const prefix=fields.vehicle.value;
