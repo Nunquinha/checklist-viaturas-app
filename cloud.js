@@ -381,11 +381,12 @@
       updateStatus('Atualizando histórico do Drive…');
       refreshPendingQueue();
       let cursor, head, reachedCheckpoint = false;
-      const checkpoint = state.historyCheckpoint;
+      const reconcileReadings = state.dailyReadingRevision !== 1;
+      const checkpoint = reconcileReadings ? null : state.historyCheckpoint;
       const fortnightIds = new Set(localFortnight.map(record=>record.id));
       const incidentIds = new Set(localIncident.map(record=>record.id));
       do {
-        const dailyIds = new Set(state.records.map(record=>record.id));
+        const existingDaily = new Map(state.records.map(record=>[record.id,record]));
         const batch = await rpcSync('listRecords',{cursor:cursor ?? null,checkpoint:checkpoint ?? null});
         if (batch.deletedFortnightIds?.length) {
           batch.deletedFortnightIds.forEach(id=>deletedFortnightIds.add(id));
@@ -399,7 +400,12 @@
         const daily = [];
         for (const {kind,record} of batch.records) {
           if (record.id===checkpoint) { reachedCheckpoint = true; break; }
-          if (kind==='daily' && !dailyIds.has(record.id)) daily.push({...record,cloudSaved:true});
+          if (kind==='daily') {
+            const local = existingDaily.get(record.id);
+            if (!local || (reconcileReadings && local.cloudSaved && String(local.km)!==String(record.km))) {
+              daily.push({...record,cloudSaved:true});
+            }
+          }
           if (kind==='fortnight' && !fortnightIds.has(record.id) && !deletedFortnightIds.has(record.id)) {
             await inspections({...record,cloudSaved:true});
             fortnightIds.add(record.id);
@@ -412,14 +418,19 @@
         if (daily.length) {
           await dailyHistory(syncSuffix,daily);
           if (suffix()!==syncSuffix || !active()) return;
-          const next = {...state,records:[...daily,...state.records].sort((a,b)=>b.id.localeCompare(a.id))};
+          const merged = new Map(state.records.map(record=>[record.id,record]));
+          for (const record of daily) {
+            const local = merged.get(record.id);
+            if (!local || local.cloudSaved) merged.set(record.id,record);
+          }
+          const next = {...state,records:[...merged.values()].sort((a,b)=>b.id.localeCompare(a.id))};
           write(next);
           state = next;
         }
         cursor = batch.cursor;
       } while(cursor>0 && !reachedCheckpoint);
-      if (head && head!==checkpoint) {
-        const next = {...state,historyCheckpoint:head};
+      if (reconcileReadings || (head && head!==checkpoint)) {
+        const next = {...state,historyCheckpoint:head ?? checkpoint,dailyReadingRevision:1};
         write(next);
         state = next;
       }

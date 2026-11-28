@@ -771,7 +771,7 @@ function startPanel() {
     records = nextRecords;
   }
 
-  const dashboardCacheKey=kmView?'checklist-der-km-v1':'checklist-der-panel-v1';
+  const dashboardCacheKey=kmView?'checklist-der-km-v2':'checklist-der-panel-v2';
   function mileageProgress(message) {
     const notice=get('km-loading');
     notice.textContent=message||'';
@@ -812,7 +812,7 @@ function startPanel() {
     const key=':'+user.email+':'+(user.prefix||'')+':'+user.role;
     try {
       const saved=JSON.parse(localStorage.getItem('checklist-cloud-data-v1'+key));
-      const head=saved?.historyCheckpoint;
+      const head=saved?.dailyReadingRevision===1 ? saved.historyCheckpoint : null;
       if (!head) return null;
       const rows=await new Promise((resolve,reject)=>{
         const opening=indexedDB.open('der-checklist-daily-history'+key);
