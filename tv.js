@@ -549,13 +549,15 @@ function startPanel() {
   function renderBudget() {
     const target=get('budget-rows');target.replaceChildren();
     if(!budgetAllowed){
-      const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=7;
+      const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=8;
       cell.textContent='As metas de km não estão disponíveis neste perfil. Consulte com Administração, Gestão ou Engenheiro.';row.append(cell);target.append(row);
       get('budget-summary').textContent='Acesso conforme o perfil da conta.';return;
     }
     const all=window.ChecklistMileage.fleet(budgetVehicles,[...records.values()]);
     const query=normalize(get('budget-search').value.trim()),base=budgetBase.value;
     const selected=all.filter(row=>(!base||row.prefix[4]===base)&&normalize(row.prefix+' '+row.plate).includes(query));
+    const periodTotals=window.ChecklistMileage.periodTotals(records.values(),get('budget-period').value);
+    target.dataset.partial=String(historyPartial);
     const km=value=>value===null?'—':number.format(value)+' km';
     const day=value=>value?value.split('-').reverse().join('/'):'Sem data final';
     for(const item of selected){
@@ -567,13 +569,14 @@ function startPanel() {
       if(allowance.days!==null)addText(dailyCell,'small',allowance.days+' dias restantes, incluindo hoje');
       else if(item.budget&&!item.budget.end)addText(dailyCell,'small','Informe a data final');
       row.append(dailyCell);
+      addText(row,'td',km(periodTotals.get(item.prefix)??null));
       const statusCell=document.createElement('td');addText(statusCell,'span',item.label,'km-budget-status km-budget-'+item.status);
       if(item.closed)addText(statusCell,'small','Período encerrado');
       if(item.issues.length)addText(statusCell,'small',item.issues[0]);
       if(item.lastKm!==null)addText(statusCell,'small','Última leitura: '+number.format(item.lastKm)+' km');
       row.append(statusCell);target.append(row);
     }
-    if(!selected.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=7;cell.textContent='Nenhuma viatura disponível para os filtros selecionados.';row.append(cell);target.append(row)}
+    if(!selected.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=8;cell.textContent='Nenhuma viatura disponível para os filtros selecionados.';row.append(cell);target.append(row)}
     get('budget-summary').textContent=all.filter(row=>row.budget).length+' metas configuradas · '+all.filter(row=>row.remaining!==null&&row.remaining<=0).length+' limites atingidos ou excedidos.';
   }
 
@@ -1030,7 +1033,7 @@ function startPanel() {
   trendBase.onchange = renderOverview;
   get('km-period').onchange = renderMileage;
   kmBase.onchange = renderMileage;
-  get('budget-search').oninput=renderBudget;budgetBase.onchange=renderBudget;
+  get('budget-search').oninput=renderBudget;budgetBase.onchange=renderBudget;get('budget-period').onchange=renderBudget;
   get('open-km-month').onclick = () => {
     get('km-period').value = 'month';
     kmBase.value = '';
