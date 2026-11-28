@@ -145,9 +145,9 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
     </section>
     <section id="km-balance" class="panel mileage" role="tabpanel" aria-labelledby="tab-km-balance" hidden>
       <div class="table-head"><h2>km disponível por viatura</h2><div class="toolbar"><button id="budget-pdf" type="button" disabled>Gerar PDF</button><button id="budget-excel" type="button" disabled>Gerar Excel</button></div></div>
-      <div class="filters"><label>Buscar viatura<input id="budget-search" type="search" placeholder="Prefixo ou placa"></label><label>Base<select id="budget-base"><option value="">Todas as bases</option></select></label><label>Período dos km rodados<select id="budget-period"><option value="shift">Últimas 12 horas</option><option value="week">Semana atual</option><option value="month" selected>Mês atual</option></select></label><p id="budget-summary" role="status"></p></div>
-      <div class="table-scroll"><table><thead><tr><th>Viatura</th><th>Período do limite</th><th>Limite</th><th>Rodados no contrato</th><th>km disponíveis</th><th>km disponíveis por dia</th><th>km no recorte</th><th>Situação</th></tr></thead><tbody id="budget-rows"></tbody></table></div>
-      <p class="empty muted">Os km são atribuídos ao horário da leitura que encerrou cada intervalo. A janela de 12 horas é móvel. Configure o limite, o período e o odômetro inicial no app, em Viaturas → Editar viatura. O saldo usa apenas os checklists recebidos pela base central. Leituras inconsistentes precisam de revisão.</p>
+      <div class="filters"><label>Buscar viatura<input id="budget-search" type="search" placeholder="Prefixo ou placa"></label><label>Base<select id="budget-base"><option value="">Todas as bases</option></select></label><p id="budget-summary" role="status"></p></div>
+      <div class="table-scroll"><table><thead><tr><th>Viatura</th><th>Período do limite</th><th>Limite</th><th>Rodados no período</th><th>km disponíveis</th><th>km disponíveis por dia</th><th>Situação</th></tr></thead><tbody id="budget-rows"></tbody></table></div>
+      <p class="empty muted">Configure o limite, o período e o odômetro inicial no app, em Viaturas → Editar viatura. O saldo usa apenas os checklists recebidos pela base central. Leituras inconsistentes precisam de revisão.</p>
     </section>
     <section id="overview" class="panel mileage" role="tabpanel" aria-labelledby="tab-overview" hidden>
       <div class="table-head"><h2>Pendências por base</h2><button id="download-overview-pdf" type="button" disabled>Baixar PDF da visão por base</button></div>
@@ -173,9 +173,9 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
 </dialog>
 </main>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
-<script defer src="mileage-budget.js?v=v68"></script>
-<script defer src="tv.js?v=29"></script>
+<script defer src="mileage-budget.js?v=v69"></script>
+<script defer src="tv.js?v=30"></script>
 <script defer src="xlsx.js?v=1"></script>
-<script defer src="panel-exports.js?v=3"></script>
+<script defer src="panel-exports.js?v=4"></script>
 </body>
 </html>

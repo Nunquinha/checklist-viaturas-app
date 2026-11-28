@@ -1,9 +1,9 @@
 /* Exports the currently filtered km table; no additional account data is fetched. */
 window.ChecklistPanelExport=(()=>{
-  const headers=['Viatura','Período do limite','Limite (km)','Contrato (km)','Disponíveis (km)','km/dia','Recorte (km)','Situação'];
+  const headers=['Viatura','Período do limite','Limite (km)','Rodados (km)','Disponíveis (km)','km/dia','Situação'];
   function pdf(rows,filters,logo){
     const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
-    const widths=[23,41,24,25,26,25,28,77],left=14;let y=0;
+    const widths=[25,48,26,26,29,30,85],left=14;let y=0;
     const emitted=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date());
     doc.setProperties({title:'km disponível por viatura - DER',author:'DER'});
     function heading(){
@@ -32,30 +32,19 @@ window.ChecklistPanelExport=(()=>{
   }
   function download(bytes,type,name){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
   function mount(){
-    const get=id=>document.getElementById(id);
-    const app=Boolean(get('km-balance-pdf')),prefix=app?'km-balance':'budget';
-    const body=get(prefix+'-rows'),screen=get(app?'km-saldo':'dashboard');
-    if(!body || !screen)return;
-    const order=app?[0,4,2,3,1,5,6,7]:[0,1,2,3,4,5,6,7];
-    const rows=()=>[...body.rows].filter(row=>row.cells.length===headers.length)
-      .map(row=>order.map(index=>row.cells[index].innerText.trim()));
-    const buttons=app?[['pdf',get('km-balance-pdf')]]:[['pdf',get('budget-pdf')],['excel',get('budget-excel')]];
-    const allowed=()=>!screen.hidden && body.dataset.partial!=='true' && rows().length>0;
-    const update=()=>{for(const [,button] of buttons)button.disabled=!allowed()};
-    const observer=new MutationObserver(update);
-    observer.observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-partial']});
-    observer.observe(screen,{attributes:true,attributeFilter:['hidden']});update();
-    for(const [kind,button] of buttons)button.onclick=async()=>{
-      if(!allowed())return;
-      button.disabled=true;
+    const get=id=>document.getElementById(id),body=get('budget-rows');
+    const rows=()=>[...body.rows].filter(row=>row.cells.length===7).map(row=>[...row.cells].map(cell=>cell.innerText.trim()));
+    const allowed=()=>!get('dashboard').hidden&&rows().length>0;
+    const update=()=>{for(const kind of ['pdf','excel'])get('budget-'+kind).disabled=!allowed()};
+    new MutationObserver(update).observe(body,{childList:true,subtree:true});
+    new MutationObserver(update).observe(get('dashboard'),{attributes:true,attributeFilter:['hidden']});update();
+    for(const kind of ['pdf','excel'])get('budget-'+kind).onclick=async()=>{
+      if(!allowed())return;const button=get('budget-'+kind);button.disabled=true;
       try{
-        const selected=rows(),base=get(prefix+'-base'),period=get(prefix+'-period');
-        const filter='Base: '+base.selectedOptions[0].text+' | Busca: '+(get(prefix+'-search').value.trim()||'Todas as viaturas')+
-          ' | Recorte: '+period.selectedOptions[0].text+' (horário de Brasília)';
+        const selected=rows(),filter='Base: '+(get('budget-base').value||'Todas')+' | Busca: '+(get('budget-search').value.trim()||'Todas as viaturas');
         if(kind==='excel'){
-          const numeric=selected.map(row=>row.map((v,i)=>i>=2&&i<=6&&/^-?[\d.]+(?:,\d+)? km(?:\/dia)?/.test(v)?Number(v.split(' km')[0].replaceAll('.','').replace(',','.')):v));
-          const columns=headers.map((label,i)=>i===6?period.selectedOptions[0].text+' (km)':label);
-          download(createWorkbook('km disponível',columns,numeric),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','DER-km-disponivel.xlsx');
+          const numeric=selected.map(row=>row.map((v,i)=>i>=2&&i<=5&&/^-?[\d.]+(?:,\d+)? km(?:\/dia)?/.test(v)?Number(v.split(' km')[0].replaceAll('.','').replace(',','.')):v));
+          download(createWorkbook('km disponível',headers,numeric),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','DER-km-disponivel.xlsx');
         }else{
           const response=await fetch('logo-der.jpg');if(!response.ok)throw Error('Não foi possível carregar o logo DER.');
           download(pdf(selected,filter,new Uint8Array(await response.arrayBuffer())),'application/pdf','DER-km-disponivel.pdf');

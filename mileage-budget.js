@@ -65,29 +65,7 @@
     const days=Math.round((row.budget.until-dateStart(today))/86400000);
     return {days,daily:Math.floor(Math.max(0,row.remaining)*100/days)/100};
   }
-  function periodTotals(records,period,now=Date.now()){
-    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(now);
-    const day=86400000;
-    const daysSinceMonday=(new Date(today+'T00:00:00Z').getUTCDay()+6)%7;
-    const from=period==='shift'?now-12*3600000:period==='week'?
-      dateStart(today)-daysSinceMonday*day:dateStart(today.slice(0,7)+'-01');
-    const ordered=[...records].map(record=>({record,at:readingAt(record)}))
-      .filter(({record,at})=>record.prefix && at!==null && at<=now && record.mode!=='deferred')
-      .sort((a,b)=>a.at-b.at||String(a.record.id||'').localeCompare(String(b.record.id||'')));
-    const seen=new Set(),previous=new Map(),totals=new Map();
-    for(const {record,at} of ordered){
-      const id=record.id&&JSON.stringify([record.prefix,record.id]);
-      if(id&&seen.has(id))continue;
-      if(id)seen.add(id);
-      const km=whole(record.km),before=previous.get(record.prefix);
-      const valid=km!==null && (before==null || km>=before);
-      previous.set(record.prefix,valid?km:null);
-      if(at>=from && valid && before!=null)
-        totals.set(record.prefix,(totals.get(record.prefix)??0)+km-before);
-    }
-    return totals;
-  }
-  const api={whole,config,summarize,fleet,readingAt,dailyAllowance,periodTotals};
+  const api={whole,config,summarize,fleet,readingAt,dailyAllowance};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.ChecklistMileage=api;
 })(typeof window==='undefined'?null:window);
