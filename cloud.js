@@ -18,6 +18,58 @@
   let retryTimer, retryDelay = 5000;
   let queueRequest = 0;
   let savedNotice = '';
+  let requestedUpdate=0, applyingUpdate=false;
+  const updateKey='checklist-der-applied-update-v1';
+  const updateBanner=byId('fleet-update-banner'), updateButton=byId('fleet-update-apply');
+
+  function updateWouldInterruptWork() {
+    return Boolean(handoverStarted || fortnightStarted || incidentFields.description.value.trim() ||
+      incidentFields.operator.value || incidentFields.coverage.checked || incidentFields.photos.files.length || incidentPads.operator?.ink ||
+      byId('save-incident').disabled || byId('report-print').hidden===false || document.querySelector('dialog[open]'));
+  }
+
+  async function applyFleetUpdate() {
+    if (!active() || !requestedUpdate || applyingUpdate || syncing || !navigator.onLine || updateWouldInterruptWork()) return;
+    const command=requestedUpdate, accountKey=suffix();
+    applyingUpdate=true;
+    updateButton.disabled=true;
+    try {
+      const registration=await navigator.serviceWorker?.getRegistration();
+      if (registration) await registration.update();
+      if (!active() || suffix()!==accountKey || !navigator.onLine || updateWouldInterruptWork()) return;
+      localStorage.setItem(updateKey,String(command));
+      location.reload();
+    } catch {
+      updateButton.disabled=false;
+    } finally {
+      applyingUpdate=false;
+      renderFleetUpdate();
+    }
+  }
+  function renderFleetUpdate() {
+    const pending=active() && requestedUpdate>Number(load(updateKey,0));
+    updateBanner.hidden=!pending;
+    if (!pending) return;
+    const busy=updateWouldInterruptWork();
+    updateButton.disabled=applyingUpdate || syncing || busy || !navigator.onLine;
+    if (busy) byId('fleet-update-message').textContent='Atualização solicitada. Termine o preenchimento antes de atualizar.';
+    else if (!navigator.onLine) byId('fleet-update-message').textContent='Atualização solicitada. Aguarde o sinal voltar.';
+    else if (!applyingUpdate) byId('fleet-update-message').textContent='Atualização solicitada pela Administração.';
+  }
+  updateButton.onclick=applyFleetUpdate;
+  byId('fleet-update-send').onclick=async event=>{
+    if (!active() || !session.user.owner) return;
+    if (!confirm('Enviar o comando de atualização para todos os aparelhos do Checklist DER?')) return;
+    const button=event.currentTarget, result=byId('fleet-update-result');
+    button.disabled=true;
+    try {
+      const response=await rpc('requestAppUpdate');
+      requestedUpdate=response.appUpdateCommand;
+      renderFleetUpdate();
+      result.textContent='Comando enviado. Os aparelhos recebem quando estiverem online e sincronizarem.';
+    } catch (failure) { result.textContent=failure.message; }
+    finally { button.disabled=false; }
+  };
 
   function rpc(action,body = {},token = session?.token) {
     const request = {action,body,token:token || null};
@@ -222,6 +274,8 @@
     if (database) database.then(db=>db.close()).catch(()=>{});
     database = undefined;
     session = next;
+    requestedUpdate=0;
+    updateBanner.hidden=true;
     savedNotice = '';
     syncButton.textContent = 'Sincronizar';
     archivedSuffix = null;
@@ -344,7 +398,7 @@
     try {
       await restoreDailyHistory(syncSuffix);
       const version = state.catalogLoaded?state.version:null;
-      const {user,catalog:central,renewedSession,vehicleOdometer,odometerCorrections} = await rpcSync('bootstrap',{
+      const {user,catalog:central,renewedSession,vehicleOdometer,odometerCorrections,appUpdateCommand} = await rpcSync('bootstrap',{
         version,rememberVehicle:true,readVehicleOdometer:isVehicleSession(),readOdometerCorrections:!isVehicleSession()
       });
       if (session.user.role!==user.role || session.user.prefix!==user.prefix) {
@@ -368,6 +422,7 @@
           checkOdometer();
         }
       }
+      if (Number.isSafeInteger(appUpdateCommand) && appUpdateCommand>requestedUpdate) requestedUpdate=appUpdateCommand;
       const local = state;
       if (local.dirty) {
         let draft={version:local.version,...ChecklistCatalogSync.snapshot(local)};
@@ -545,6 +600,8 @@
     } finally {
       syncing = false;
       syncButton.disabled = logoutButton.disabled = false;
+      renderFleetUpdate();
+      if (isVehicleSession() && document.visibilityState==='visible' && !updateBanner.hidden) void applyFleetUpdate();
       refreshPendingQueue();
       if (again || syncRequested) schedule();
     }

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#202e25">
 <link rel="manifest" href="manifest.webmanifest">
 <title>DER · Checklist de viaturas</title>
-<link rel="stylesheet" href="app.css?v=v82">
+<link rel="stylesheet" href="app.css?v=v83">
 <div class="shell" id="shell">
 <aside class="sidebar" id="sidebar">
 <button class="menu-toggle" type="button" id="close-menu">Fechar menu</button>
@@ -43,6 +43,7 @@
 <form id="request-code"><label>E-mail da viatura ou da administração<input name="email" type="email" maxlength="254" required autocomplete="email"></label><button class="primary">Enviar código</button></form>
 <form id="verify-code" hidden><label>Código de 6 dígitos<input name="code" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code"></label><button class="primary">Entrar</button><button type="button" id="change-email">Trocar e-mail</button></form>
 </article>
+<div id="fleet-update-banner" class="account-strip" hidden><p id="fleet-update-message" role="status"></p><button type="button" id="fleet-update-apply">Atualizar agora</button></div>
 <div id="cloud-account" class="account-strip" hidden><div class="account-info"><strong id="cloud-identity"></strong><p id="cloud-status" role="status"></p><p id="cloud-queue" class="pending-queue" role="status" hidden></p></div><div class="account-actions"><button type="button" id="export-pending-catalog">Backup dos cadastros</button><button type="button" id="review-km-conflicts" hidden>Revisar km pendentes</button><button type="button" id="sync-cloud">Sincronizar</button><button type="button" id="cloud-logout">Sair</button></div></div>
 <p id="cloud-error" class="warning" role="alert" hidden></p>
 </div>
@@ -127,6 +128,7 @@
 <label class="check"><input type="checkbox" name="odometerEditor" value="true"> Pode corrigir odômetro</label>
 <label id="access-scope">Viatura para consulta<select name="prefix"><option value="">Toda a frota</option></select></label>
 <button class="primary">Salvar permissão</button></form></article>
+<article><h2>Atualização dos aparelhos</h2><button type="button" id="fleet-update-send">Enviar comando de atualização</button><p id="fleet-update-result" role="status"></p></article>
 <article><h2>Usuários com acesso adicional</h2><div id="access-list" aria-live="polite"></div></article></section>
 </main></div></div>
 <section id="report-print" hidden><div class="actions report-tools"><button type="button" id="close-report">Voltar ao histórico</button><button type="button" id="print-report">Imprimir / salvar em PDF</button></div><div id="report-content"></div></section>
@@ -145,23 +147,23 @@
 <div class="actions"><button type="button" id="signature-cancel">Cancelar</button><button type="button" id="signature-clear">Limpar</button><button type="button" class="primary" id="signature-confirm" disabled>Confirmar</button></div>
 </dialog>
 <dialog id="install-dialog" aria-labelledby="install-title"><h2 id="install-title">Instalar Checklist DER</h2><p id="install-instructions"></p><form method="dialog"><button>Fechar</button></form></dialog>
-<script src="mileage-budget.js?v=v82"></script>
-<script src="fleet-export.js?v=v82"></script>
-<script src="app.js?v=v82"></script>
-<script src="quinzenal.js?v=v82"></script>
-<script src="relatorios.js?v=v82"></script>
-<script src="xlsx.js?v=v82"></script>
-<script src="ocorrencias.js?v=v82"></script>
-<script src="catalog-sync.js?v=v82"></script>
-<script src="cloud.js?v=v82"></script>
-<script src="instalar.js?v=v82"></script>
-<script src="register-sw.js?v=v82"></script>
-<script src="catalog-import.js?v=v82"></script>
+<script src="mileage-budget.js?v=v83"></script>
+<script src="fleet-export.js?v=v83"></script>
+<script src="app.js?v=v83"></script>
+<script src="quinzenal.js?v=v83"></script>
+<script src="relatorios.js?v=v83"></script>
+<script src="xlsx.js?v=v83"></script>
+<script src="ocorrencias.js?v=v83"></script>
+<script src="catalog-sync.js?v=v83"></script>
+<script src="cloud.js?v=v83"></script>
+<script src="instalar.js?v=v83"></script>
+<script src="register-sw.js?v=v83"></script>
+<script src="catalog-import.js?v=v83"></script>
 </html>
 
-<script src="operators-import.js?v=v82"></script>
+<script src="operators-import.js?v=v83"></script>
 
 <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
-<script src="operators-export.js?v=v82"></script>
+<script src="operators-export.js?v=v83"></script>
 
-<script src="mileage-ui.js?v=v82"></script>
+<script src="mileage-ui.js?v=v83"></script>
