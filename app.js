@@ -504,6 +504,59 @@ for (const event of ['input','change','reset']) {
 const padImages = signatures => Object.fromEntries(Object.entries(signatures).map(([role,pad])=>[role,pad.canvas.toDataURL()]));
 const isSoloChecklist = record => record.solo===true;
 let handoverStarted=null;
+const dailyDraftLifetime=60*60*1000, dailyDraftWarning=10*60*1000;
+let dailyDraftTimer, dailyDraftWarnedAt;
+function showChecklistNotice(title,message) {
+  const dialog=byId('checklist-notice-dialog');
+  byId('checklist-notice-title').textContent=title;
+  byId('checklist-notice-message').textContent=message;
+  if (!dialog.open) dialog.showModal();
+}
+function expireDailyDraft(key,startedAt) {
+  try {
+    const saved=JSON.parse(localStorage.getItem(key));
+    if (saved?.startedAt===startedAt) localStorage.removeItem(key);
+  } catch { /* In-memory expiry also applies when storage is unavailable. */ }
+  if (handoverStarted===startedAt) {
+    const signature=byId('signature-dialog');
+    if (!byId('troca').hidden && signature.open) signature.close();
+    const prefix=fields.vehicle.value;
+    handoverStarted=null;
+    resumed=null;
+    handover.reset();
+    fields.vehicle.value=window.checklistCloud?.vehicle||prefix;
+    fields.vehicle.disabled=Boolean(window.checklistCloud?.vehicle);
+    byId('resuming').hidden=true;
+    shown=[];
+    buildPads([]);
+    refreshOperatorChoices();
+    renderChecks();
+    refreshLaunchReviews();
+  }
+  draftStatus('Inicie uma nova conferência.','Rascunho expirado');
+  showChecklistNotice('Rascunho expirado','O checklist ficou aberto por 1 hora. Inicie uma nova conferência para registrar a troca.');
+}
+function checkDailyDraftWindow() {
+  clearTimeout(dailyDraftTimer);
+  const key=dailyDraftKey(),startedAt=handoverStarted;
+  if (!key || !Number.isFinite(startedAt) || byId('troca').hidden) return true;
+  const remaining=startedAt+dailyDraftLifetime-Date.now();
+  if (remaining<=0) {
+    expireDailyDraft(key,startedAt);
+    return false;
+  }
+  if (remaining<=dailyDraftWarning && dailyDraftWarnedAt!==startedAt && document.visibilityState==='visible') {
+    dailyDraftWarnedAt=startedAt;
+    const minutes=Math.ceil(remaining/60000);
+    showChecklistNotice('Rascunho perto de vencer','Restam '+minutes+(minutes===1?' minuto':' minutos')+' para concluir e salvar o Checklist Diário.');
+  }
+  const delay=remaining>dailyDraftWarning?remaining-dailyDraftWarning:remaining;
+  dailyDraftTimer=setTimeout(checkDailyDraftWindow,delay);
+  return true;
+}
+document.addEventListener('visibilitychange',()=>{
+  if (document.visibilityState==='visible' && !byId('troca').hidden) checkDailyDraftWindow();
+});
 const dailyDraftFields=['km','fuel','outgoing','incoming','operator','reason'];
 function dailyDraftKey() {
   const cloud=window.checklistCloud;
@@ -519,7 +572,7 @@ function draftStatus(message='',title=message?'Checklist pendente':'Checklist da
 }
 function saveDailyDraft() {
   const key=dailyDraftKey();
-  if (!key || !handoverStarted || !fields.vehicle.value) return;
+  if (!key || !handoverStarted || !fields.vehicle.value || !checkDailyDraftWindow()) return;
   const draft={
     prefix:fields.vehicle.value,startedAt:handoverStarted,solo:fields.solo.checked,
     coverage:fields.coverage.checked,resumed,
@@ -536,11 +589,13 @@ function saveDailyDraft() {
 }
 function restoreDailyDraft() {
   const key=dailyDraftKey();
-  if (!key || handoverStarted) return;
+  if (!key) return;
+  if (handoverStarted) { checkDailyDraftWindow(); return; }
   let draft;
   try { draft=JSON.parse(localStorage.getItem(key)); } catch { return; }
-  if (!draft || !Number.isFinite(draft.startedAt) ||
-      !Array.from(fields.vehicle.options).some(option=>option.value===draft.prefix) ||
+  if (!draft || !Number.isFinite(draft.startedAt)) return;
+  if (Date.now()-draft.startedAt>=dailyDraftLifetime) { expireDailyDraft(key,draft.startedAt); return; }
+  if (!Array.from(fields.vehicle.options).some(option=>option.value===draft.prefix) ||
       (window.checklistCloud?.vehicle && window.checklistCloud.vehicle!==draft.prefix) ||
       !itemsForVehicle(draft.prefix).length) return;
   handoverStarted=draft.startedAt;
@@ -580,6 +635,7 @@ function restoreDailyDraft() {
   update();
   refreshLaunchReviews();
   draftStatus('Rascunho recuperado. Continue de onde parou.');
+  checkDailyDraftWindow();
 }
 handover.addEventListener('input',event=>{
   handoverStarted??=Date.now();
@@ -640,7 +696,7 @@ function checkOdometer() {
 fields.km.addEventListener('input',checkOdometer);
 handover.onsubmit=event=>{
   event.preventDefault();
-  if (window.checklistCloud?.isEngineerPreview || updateDailyCooldown()) return;
+  if (window.checklistCloud?.isEngineerPreview || !checkDailyDraftWindow() || updateDailyCooldown()) return;
   const data=Object.fromEntries(new FormData(handover)), now=new Date().toISOString();
   const solo=fields.solo.checked;
   const outgoing=(data.outgoing||'').trim(), incoming=(data.incoming||'').trim();
@@ -658,6 +714,7 @@ handover.onsubmit=event=>{
   const odometer=checkOdometer();
   if (odometer.difference<0) { fields.km.reportValidity(); return; }
   if (odometer.difference>200 && !confirm(odometer.message+'\n\nConfirme apenas se você conferiu o odômetro da viatura.')) { fields.km.focus(); return; }
+  if (!checkDailyDraftWindow()) return;
   const startedAt=handoverStarted??Date.now();
   const savedSignatures=padImages(pads);
   // Use the existing single-signer format so installations can sync with either server revision.
@@ -678,7 +735,7 @@ handover.onsubmit=event=>{
   handover.reset();handoverStarted=null;resumed=null;fields.vehicle.disabled=Boolean(window.checklistCloud?.vehicle);byId('resuming').hidden=true;
   shown=[];buildPads([]);refresh();renderChecks();page('historico');
   if(window.checklistCloud) window.checklistCloud.recordSaved('Checklist diário concluído e salvo');
-  else byId('notice').textContent='Checklist diário concluído e salvo neste aparelho.';
+  else showChecklistNotice('Checklist diário concluído','Registro salvo neste aparelho.');
 };
 const odometerEdit=byId('odometer-edit');
 const odometerEditForm=byId('odometer-edit-form');

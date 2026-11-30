@@ -153,7 +153,9 @@
       ? 'Aguarde a confirmação do envio.'
       : 'Quando tiver sinal, abra o app neste mesmo aparelho.');
     message.textContent = savedNotice;
-    message.scrollIntoView({block:'nearest'});
+    showChecklistNotice(label,navigator.onLine
+      ? 'Registro guardado neste aparelho. O envio acontece em segundo plano.'
+      : 'Registro guardado neste aparelho. Abra o app com sinal para sincronizar.');
     refreshPendingQueue();
     schedule();
   }
