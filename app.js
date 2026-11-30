@@ -137,6 +137,7 @@ function page(name) {
     byId('fortnight-records').hidden=historyKind==='daily';
     byId('fortnight-filter-count').hidden=historyKind==='daily';
     byId('records').hidden=historyKind==='fortnight';
+    byId('show-more-daily').hidden=true;
     byId('prepare-report').hidden=window.checklistCloud?.canReport===false;
     byId('export-excel').hidden=window.checklistCloud?.canExportExcel===false;
     if(historyKind==='daily') historyView(); else refreshFortnightHistory();
@@ -761,13 +762,29 @@ odometerEditForm.onsubmit=async event=>{
     byId('odometer-edit-status').textContent=error.message;
   } finally {saveButton.disabled=false;}
 };
+const dailyHistoryBatchSize=20;
+let dailyHistoryLimit=dailyHistoryBatchSize, dailyHistoryFilterKey='';
+byId('show-more-daily').onclick=()=>{
+  dailyHistoryLimit+=dailyHistoryBatchSize;
+  historyView();
+};
 function historyView() {
   refreshHistoryOptions('daily',state.records);
-  const visible=state.records.map((record,index)=>({record,index})).filter(({record})=>historyIncludes(record,'daily'));
+  const filterKey=JSON.stringify(historyFilters.daily);
+  if (filterKey!==dailyHistoryFilterKey) {
+    dailyHistoryFilterKey=filterKey;
+    dailyHistoryLimit=dailyHistoryBatchSize;
+  }
+  const matches=state.records.map((record,index)=>({
+    record,index,at:Date.parse(record.inspected||record.exchange)||0
+  })).filter(({record})=>historyIncludes(record,'daily')).sort((a,b)=>b.at-a.at || String(b.record.id).localeCompare(String(a.record.id)));
+  const visible=matches.slice(0,dailyHistoryLimit);
+  byId('show-more-daily').hidden=historyKind!=='daily' || matches.length<=dailyHistoryLimit;
+  const resumedIds=new Set(state.records.map(record=>record.prior).filter(Boolean));
   const target=byId('records');
   const openRecords=new Set([...target.querySelectorAll('details[open][data-history-id]')].map(detail=>detail.dataset.historyId));
   target.innerHTML=visible.length?visible.map(({record,index})=>{
-    const done=state.records.some(other=>other.prior===record.id);
+    const done=resumedIds.has(record.id);
     const solo=isSoloChecklist(record);
     const status=solo?'Checklist sozinho':record.mode==='deferred'?(done?'Checklist registrado depois':'Aguardando checklist'):record.mode==='absent'?'Pendente de ciência':'Concluído';
     const people=solo?'Operador: '+escape(record.operator):'Entrega: '+escape(record.outgoing)+'<br>Recebe: '+escape(record.incoming);

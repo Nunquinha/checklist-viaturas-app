@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#202e25">
 <link rel="manifest" href="manifest.webmanifest">
 <title>DER · Checklist de viaturas</title>
-<link rel="stylesheet" href="app.css?v=v83">
+<link rel="stylesheet" href="app.css?v=v84">
 <div class="shell" id="shell">
 <aside class="sidebar" id="sidebar">
 <button class="menu-toggle" type="button" id="close-menu">Fechar menu</button>
@@ -91,7 +91,7 @@
 <p class="muted" id="coverage-period"></p><label>Base<select id="fortnight-base"><option value="">Todas as bases</option><option value="1">Itapetininga</option><option value="2">Capão Bonito</option><option value="4">Itapeva</option><option value="5">Sorocaba</option><option value="8">Tatuí</option></select></label>
 <p id="coverage-summary" role="status"></p><div id="coverage-vehicles"></div></details>
 <p id="fortnight-filter-count" class="muted" role="status" hidden></p>
-<div id="records"></div><div id="fortnight-records" hidden></div></section>
+<div id="records"></div><div class="actions"><button type="button" id="show-more-daily" aria-controls="records" hidden>Mostrar mais</button></div><div id="fortnight-records" hidden></div></section>
 <section id="ocorrencias" hidden><h1>Ocorrências no turno</h1><p class="engineer-preview-note">Modo de consulta. Esta tela mostra os campos usados para registrar uma ocorrência.</p>
 <form id="incident-form">
 <article><h2>Relatar problema</h2><div class="grid"><label>Viatura<select name="vehicle" required></select></label><label>Operador<select name="operator" required></select></label></div>
@@ -147,23 +147,23 @@
 <div class="actions"><button type="button" id="signature-cancel">Cancelar</button><button type="button" id="signature-clear">Limpar</button><button type="button" class="primary" id="signature-confirm" disabled>Confirmar</button></div>
 </dialog>
 <dialog id="install-dialog" aria-labelledby="install-title"><h2 id="install-title">Instalar Checklist DER</h2><p id="install-instructions"></p><form method="dialog"><button>Fechar</button></form></dialog>
-<script src="mileage-budget.js?v=v83"></script>
-<script src="fleet-export.js?v=v83"></script>
-<script src="app.js?v=v83"></script>
-<script src="quinzenal.js?v=v83"></script>
-<script src="relatorios.js?v=v83"></script>
-<script src="xlsx.js?v=v83"></script>
-<script src="ocorrencias.js?v=v83"></script>
-<script src="catalog-sync.js?v=v83"></script>
-<script src="cloud.js?v=v83"></script>
-<script src="instalar.js?v=v83"></script>
-<script src="register-sw.js?v=v83"></script>
-<script src="catalog-import.js?v=v83"></script>
+<script src="mileage-budget.js?v=v84"></script>
+<script src="fleet-export.js?v=v84"></script>
+<script src="app.js?v=v84"></script>
+<script src="quinzenal.js?v=v84"></script>
+<script src="relatorios.js?v=v84"></script>
+<script src="xlsx.js?v=v84"></script>
+<script src="ocorrencias.js?v=v84"></script>
+<script src="catalog-sync.js?v=v84"></script>
+<script src="cloud.js?v=v84"></script>
+<script src="instalar.js?v=v84"></script>
+<script src="register-sw.js?v=v84"></script>
+<script src="catalog-import.js?v=v84"></script>
 </html>
 
-<script src="operators-import.js?v=v83"></script>
+<script src="operators-import.js?v=v84"></script>
 
 <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
-<script src="operators-export.js?v=v83"></script>
+<script src="operators-export.js?v=v84"></script>
 
-<script src="mileage-ui.js?v=v83"></script>
+<script src="mileage-ui.js?v=v84"></script>
