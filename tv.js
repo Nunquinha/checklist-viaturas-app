@@ -393,7 +393,7 @@ function startPanel() {
     latest = new Map();
     pending = [];
     resolved = [];
-    for (const key of ['materials','resolved','overview']) delete reports[key];
+    for (const key of ['materials','resolved','overview','attendance']) delete reports[key];
     checkpoint = null;
     historyPartial = false;
     mileageProgress('');
@@ -754,6 +754,9 @@ function startPanel() {
   function renderMissingChecklists() {
     if (kmView || get('attendance').hidden) return;
     const target=get('attendance-rows'), table=get('attendance-table'), summary=get('attendance-summary');
+    const download=get('download-attendance-pdf');
+    download.disabled=true;
+    delete reports.attendance;
     target.replaceChildren();
     if (historyPartial) {
       table.hidden=true;
@@ -762,19 +765,31 @@ function startPanel() {
     }
     const now=Date.now(), cities=new Map(bases);
     const missing=missingDailyChecklists(budgetVehicles,records.values(),now,attendanceBase.value);
-    const rows=document.createDocumentFragment();
+    const rows=document.createDocumentFragment(), reportRows=[];
     for (const {prefix,record} of missing) {
       const row=rows.appendChild(document.createElement('tr'));
       const prefixCell=row.insertCell();
       if (record) prefixCell.append(vehicleButton(prefix));
       else addText(prefixCell,'strong',prefix);
-      addText(row.insertCell(),'span',cities.get(firstPrefixDigit(prefix))||'Base não identificada');
-      addText(row.insertCell(),'span',record?date.format(record.at):'Sem checklist recebido');
-      addText(row.insertCell(),'strong',record?elapsedTime(now-record.at):'—','age');
-      addText(row.insertCell(),'span',record?.incoming && !record.solo && record.mode!=='absent'?record.incoming:'—');
+      const city=cities.get(firstPrefixDigit(prefix))||'Base não identificada';
+      const last=record?date.format(record.at):'Sem checklist recebido';
+      const age=record?elapsedTime(now-record.at):'—';
+      const incoming=record?.incoming && !record.solo && record.mode!=='absent'?record.incoming:'—';
+      addText(row.insertCell(),'span',city);
+      addText(row.insertCell(),'span',last);
+      addText(row.insertCell(),'strong',age,'age');
+      addText(row.insertCell(),'span',incoming);
+      reportRows.push([prefix,city,last,age,incoming]);
     }
     target.replaceChildren(rows);
     table.hidden=!missing.length;
+    if (reportRows.length) {
+      reports.attendance={title:'Viaturas sem checklist diário',
+        summary:'Base: '+(cities.get(attendanceBase.value)||'Todas')+' · '+reportRows.length+' na lista · Prazo: 12 h',
+        tables:[{title:'Registros sincronizados',columns:['Viatura','Base','Última conferência','Tempo','Recebeu na última troca'],
+          widths:[23,32,42,23,60],rows:reportRows}]};
+      download.disabled=false;
+    }
     summary.textContent=missing.length===1?'1 viatura na lista':missing.length?
       number.format(missing.length)+' viaturas na lista':'Nenhuma viatura sem checklist para esta base.';
   }
@@ -1065,7 +1080,7 @@ function startPanel() {
     return downloadReport(get('download-km-pdf'),get('km-pdf-error'),'quilometragem-da-frota',
       (Pdf,options)=>mileagePdf(Pdf,data,{...options,base}),()=>mileagePeriod(get('km-period').value,Date.now()).totals.length);
   };
-  for (const [key,filename] of [['materials','reposicao'],['resolved','resolucoes'],['overview','visao-por-base']]) {
+  for (const [key,filename] of [['materials','reposicao'],['resolved','resolucoes'],['overview','visao-por-base'],['attendance','viaturas-sem-checklist']]) {
     const button = get('download-'+key+'-pdf'), error = get(key+'-pdf-error');
     button.onclick = () => {
       const report = reports[key];
