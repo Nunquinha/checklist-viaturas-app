@@ -93,6 +93,7 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
       <button type="button" role="tab" id="tab-resolved" aria-controls="resolved" aria-selected="false" tabindex="-1">Resoluções</button>
       <button type="button" role="tab" id="tab-mileage" aria-controls="mileage" aria-selected="false" tabindex="-1">Quilometragem</button>
       <button type="button" role="tab" id="tab-km-balance" aria-controls="km-balance" aria-selected="false" tabindex="-1">km disponível</button>
+      <button type="button" role="tab" id="tab-attendance" aria-controls="attendance" aria-selected="false" tabindex="-1">Viaturas sem checklist</button>
       <button type="button" role="tab" id="tab-overview" aria-controls="overview" aria-selected="false" tabindex="-1">Visão por base</button>
     </div>
     <section id="pending-section" class="panel" role="tabpanel" aria-labelledby="tab-pending-section">
@@ -149,6 +150,12 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
       <div class="table-scroll"><table><thead><tr><th>Viatura</th><th>Período do limite</th><th>Limite</th><th>Rodados no período</th><th>km disponíveis</th><th>km disponíveis por dia</th><th>Situação</th></tr></thead><tbody id="budget-rows"></tbody></table></div>
       <p class="empty muted">Configure o limite, o período e o odômetro inicial no app, em Viaturas → Editar viatura. O saldo usa apenas os checklists recebidos pela base central. Leituras inconsistentes precisam de revisão.</p>
     </section>
+    <section id="attendance" class="panel mileage" role="tabpanel" aria-labelledby="tab-attendance" hidden>
+      <div class="table-head"><h2>Viaturas sem Checklist Diário há mais de 12 horas</h2></div>
+      <div class="filters"><label>Base<select id="attendance-base"><option value="">Todas as bases</option></select></label><p id="attendance-summary" role="status"></p></div>
+      <div class="table-scroll"><table id="attendance-table" hidden><thead><tr><th scope="col">Viatura</th><th scope="col">Base</th><th scope="col">Último checklist recebido</th><th scope="col">Tempo desde a conferência</th><th scope="col">Quem recebeu na última troca</th></tr></thead><tbody id="attendance-rows"></tbody></table></div>
+      <p class="empty muted">A lista considera os registros sincronizados. Um checklist salvo sem sinal só aparece após o envio. Quem recebeu na última troca pode ser diferente do operador do turno atual.</p>
+    </section>
     <section id="overview" class="panel mileage" role="tabpanel" aria-labelledby="tab-overview" hidden>
       <div class="table-head"><h2>Pendências por base</h2><button id="download-overview-pdf" type="button" disabled>Baixar PDF da visão por base</button></div>
       <p class="empty stale" id="overview-pdf-error" role="alert" hidden></p>
@@ -174,7 +181,7 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
 </main>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
 <script defer src="mileage-budget.js?v=v69"></script>
-<script defer src="tv.js?v=35"></script>
+<script defer src="tv.js?v=36"></script>
 <script defer src="xlsx.js?v=1"></script>
 <script defer src="panel-exports.js?v=4"></script>
 </body>

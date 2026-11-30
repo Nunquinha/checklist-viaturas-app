@@ -248,6 +248,21 @@ function mileagePdf(Pdf, {totals,skipped,label}, options) {
   return finish();
 }
 
+const dailyChecklistIntervalMs = 12 * 60 * 60 * 1000;
+function missingDailyChecklists(vehicles,records,now=Date.now(),base='') {
+  const last=new Map();
+  for (const record of records) {
+    if (record.mode==='deferred' || !Number.isFinite(record.at) || record.at>now) continue;
+    const previous=last.get(record.prefix);
+    if (!previous || record.at>previous.at || (record.at===previous.at && record.id>previous.id))
+      last.set(record.prefix,record);
+  }
+  return vehicles.filter(vehicle=>vehicle.active!==false && (!base || firstPrefixDigit(vehicle.prefix)===base))
+    .map(({prefix})=>({prefix,record:last.get(prefix)}))
+    .filter(({record})=>!record || now-record.at>dailyChecklistIntervalMs)
+    .sort((a,b)=>(a.record?.at??0)-(b.record?.at??0) || a.prefix.localeCompare(b.prefix,'pt-BR',{numeric:true}));
+}
+
 function elapsedTime(ms) {
   const minutes = Math.max(0,Math.floor(ms/60000));
   if (minutes<60) return minutes+' min';
@@ -306,7 +321,7 @@ function panelTablePdf(Pdf, report, options) {
 }
 
 if (typeof module!=='undefined') module.exports = {openNonconformities,nonconformityHistory,materialsToReplace,
-  shiftMileage,demonstrationRecords,nonconformityPdf,mileagePdf,panelTablePdf};
+  shiftMileage,missingDailyChecklists,demonstrationRecords,nonconformityPdf,mileagePdf,panelTablePdf};
 if (typeof document!=='undefined') startPanel();
 
 function startPanel() {
@@ -339,7 +354,8 @@ function startPanel() {
   const search = get('search'), filter = get('filter'), vehicleDialog = get('vehicle-dialog');
   const kmBase = get('km-base'), budgetBase=get('budget-base');
   const pendingBase = get('pending-base'), trendBase = get('trend-base');
-  for (const select of [kmBase,pendingBase,trendBase,budgetBase]) {
+  const attendanceBase = get('attendance-base');
+  for (const select of [kmBase,pendingBase,trendBase,budgetBase,attendanceBase]) {
     for (const [code,name] of bases) {
       const option = document.createElement('option');
       option.value = code;
@@ -735,6 +751,34 @@ function startPanel() {
   }
 
   let historyPartial = false;
+  function renderMissingChecklists() {
+    if (kmView || get('attendance').hidden) return;
+    const target=get('attendance-rows'), table=get('attendance-table'), summary=get('attendance-summary');
+    target.replaceChildren();
+    if (historyPartial) {
+      table.hidden=true;
+      summary.textContent='Aguarde a leitura do histórico para identificar as viaturas sem checklist.';
+      return;
+    }
+    const now=Date.now(), cities=new Map(bases);
+    const missing=missingDailyChecklists(budgetVehicles,records.values(),now,attendanceBase.value);
+    const rows=document.createDocumentFragment();
+    for (const {prefix,record} of missing) {
+      const row=rows.appendChild(document.createElement('tr'));
+      const prefixCell=row.insertCell();
+      if (record) prefixCell.append(vehicleButton(prefix));
+      else addText(prefixCell,'strong',prefix);
+      addText(row.insertCell(),'span',cities.get(firstPrefixDigit(prefix))||'Base não identificada');
+      addText(row.insertCell(),'span',record?date.format(record.at):'Sem checklist recebido');
+      addText(row.insertCell(),'strong',record?elapsedTime(now-record.at):'—','age');
+      addText(row.insertCell(),'span',record?.incoming && !record.solo && record.mode!=='absent'?record.incoming:'—');
+    }
+    target.replaceChildren(rows);
+    table.hidden=!missing.length;
+    summary.textContent=missing.length===1?'1 viatura na lista':missing.length?
+      number.format(missing.length)+' viaturas na lista':'Nenhuma viatura sem checklist para esta base.';
+  }
+
   function render() {
     get('download-pdf').disabled = pending.length===0;
     get('affected').textContent = new Set(pending.map(item=>item.prefix)).size;
@@ -752,6 +796,7 @@ function startPanel() {
         renderMaterials();
         renderResolved();
         renderOverview();
+        renderMissingChecklists();
       }
     }
   }
@@ -771,7 +816,7 @@ function startPanel() {
     records = nextRecords;
   }
 
-  const dashboardCacheKey=kmView?'checklist-der-km-v4':'checklist-der-panel-v4';
+  const dashboardCacheKey=kmView?'checklist-der-km-v4':'checklist-der-panel-v5';
   function mileageProgress(message) {
     const notice=get('km-loading');
     notice.textContent=message||'';
@@ -793,7 +838,7 @@ function startPanel() {
   }
   function cacheMileage(scope) {
     try {
-      const rows=[...records.values()].map(({id,prefix,at,mode,solo,prior,km,results})=>({id,prefix,at,mode,solo,prior,km,...(kmView?{}:{results})}));
+      const rows=[...records.values()].map(({id,prefix,at,mode,solo,prior,km,results,incoming})=>({id,prefix,at,mode,solo,prior,km,...(kmView?{}:{results,incoming})}));
       sessionStorage.setItem(dashboardCacheKey,JSON.stringify({scope,syncedAt,checkpoint,records:rows}));
     } catch { /* The panel remains usable without a browser cache. */ }
   }
@@ -804,7 +849,7 @@ function startPanel() {
     if (!Number.isFinite(at)) return null;
     const results=(kmView?[]:Array.isArray(record.results)?record.results:[]).map(
       ({id,title,critical,value,expected,found,note})=>({id,title,critical,value,expected,found,note}));
-    return {id:record.id,prefix:record.prefix,at,results,mode:record.mode,solo:record.solo,prior:record.prior,km:record.km};
+    return {id:record.id,prefix:record.prefix,at,results,mode:record.mode,solo:record.solo,prior:record.prior,km:record.km,incoming:kmView?'':record.incoming};
   }
 
   async function readChecklistArchive(user) {
@@ -1032,6 +1077,7 @@ function startPanel() {
   filter.onchange = updateFilters;
   pendingBase.onchange = updateFilters;
   trendBase.onchange = renderOverview;
+  attendanceBase.onchange = renderMissingChecklists;
   get('km-period').onchange = renderMileage;
   kmBase.onchange = renderMileage;
   get('budget-search').oninput=renderBudget;budgetBase.onchange=renderBudget;
@@ -1066,6 +1112,7 @@ function startPanel() {
       tab.tabIndex = active?0:-1;
       get(tab.getAttribute('aria-controls')).hidden = !active;
     }
+    if (selected.id==='tab-attendance') renderMissingChecklists();
   }
   for (const [index,tab] of tabs.entries()) {
     tab.onclick = () => activateTab(tab);
@@ -1094,6 +1141,7 @@ function startPanel() {
     const demoRecords=demonstrationRecords(Date.now());
     loadRecords(new Map(demoRecords.map(record=>[record.id,record])));
     budgetAllowed=true;budgetVehicles=[...new Set(demoRecords.map(row=>row.prefix))].map(prefix=>({prefix,active:true}));
+    budgetVehicles.push({prefix:'DEMO-501',active:true});
     status('Fonte da demonstração: registros fictícios.');
     render();
     return;
