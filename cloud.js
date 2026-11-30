@@ -283,6 +283,43 @@
     updateStatus('Sem internet · você pode preencher e salvar','offline');
   }
 
+  function offerBudgetReview(local,remote,conflicts) {
+    const button=byId('review-km-conflicts');
+    if (!local.catalogBase || conflicts.some(entry=>entry.field!=='vehicles')) return false;
+    const base=ChecklistCatalogSync.snapshot(local.catalogBase);
+    const comparisons=[];
+    for (const {id} of conflicts) {
+      const previous=base.vehicles.find(row=>row.prefix===id);
+      const pending=local.vehicles.find(row=>row.prefix===id);
+      const central=remote.vehicles.find(row=>row.prefix===id);
+      if (!previous || !pending || !central) return false;
+      previous.kmBudget=central.kmBudget;
+      const describe=budget=>budget
+        ? 'Limite '+budget.limit+' km · inicial '+budget.initial+' km · '+budget.start+' a '+(budget.end||'sem data final')
+        : 'Sem limite configurado';
+      comparisons.push(id+'\nNo Drive: '+describe(central.kmBudget)+'\nNeste aparelho: '+describe(pending.kmBudget));
+    }
+    if (ChecklistCatalogSync.merge(base,local,remote).conflicts.length) return false;
+    const accountKey=suffix();
+    button.onclick=()=>{
+      if (syncing || suffix()!==accountKey || !active() || state.catalogBase!==local.catalogBase ||
+          ['vehicles','items','operators'].some(name=>state[name]!==local[name])) {
+        schedule();
+        return;
+      }
+      if (!confirm('Enviar os valores de km deste aparelho para as viaturas abaixo?\n\n'+comparisons.join('\n\n'))) return;
+      try {
+        const next={...state,catalogBase:base};
+        write(next);
+        state=next;
+        button.hidden=true;
+        schedule();
+      } catch (failure) { error(failure.message); }
+    };
+    button.hidden=false;
+    return true;
+  }
+
   async function sync() {
     if (syncing || !active()) return;
     clearTimeout(retryTimer);
@@ -302,6 +339,7 @@
     syncButton.disabled = logoutButton.disabled = true;
     updateStatus('Sincronizando com o Drive…');
     error();
+    byId('review-km-conflicts').hidden=true;
     let again = false;
     try {
       await restoreDailyHistory(syncSuffix);
@@ -337,9 +375,13 @@
         for(let attempt=0;attempt<3;attempt++) {
           if(remote && remote.version!==draft.version) {
             const merged=ChecklistCatalogSync.merge(local.catalogBase,local,remote);
-            if(merged.conflicts.length)throw Error('Cadastros com alterações simultâneas ou pendências antigas: '+
-              merged.conflicts.map(row=>row.name).slice(0,4).join(', ')+
-              '. A cópia deste aparelho foi preservada. Exporte os pendentes para revisão.');
+            if(merged.conflicts.length) {
+              const canReview=offerBudgetReview(local,remote,merged.conflicts);
+              throw Error('Cadastros com alterações simultâneas ou pendências antigas: '+
+                merged.conflicts.map(row=>row.name).slice(0,4).join(', ')+
+                (canReview?'. Use Revisar km pendentes para comparar com o Drive.':
+                  '. A cópia deste aparelho foi preservada. Exporte os pendentes para revisão.'));
+            }
             draft=merged.catalog;
           }
           try { saved=await rpcSync('saveCatalog',draft); break; }
