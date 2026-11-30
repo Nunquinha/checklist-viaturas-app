@@ -887,6 +887,7 @@ function startPanel() {
     }
     refreshing = true;
     get('refresh-now').disabled = true;
+    let step='acesso e catálogo';
     try {
       if (sessionToken!==active.token) {
         hideData('Validando a sessão do Checklist DER.');
@@ -935,6 +936,7 @@ function startPanel() {
       let cursor = null, head;
       const nextRecords = historyPartial ? new Map() : new Map(records);
       do {
+        step='histórico';
         const batch = await rpc(active.token,'listRecords',{cursor,checkpoint:checkpoint ?? null});
         if (session()?.token!==active.token) return;
         head ??= batch.records[0]?.record.id;
@@ -965,6 +967,7 @@ function startPanel() {
       status('Atualizado às '+clock.format(syncedAt)+' · atualização automática a cada 60 s');
       render();
     } catch (error) {
+      console.warn('Painel DER · etapa '+step,error);
       if (/acesso|sessão|token|entre novamente/i.test(error.message)) {
         status('Sessão indisponível',true);
         hideData('Entre novamente para acessar o painel.','login');
