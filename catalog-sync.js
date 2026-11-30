@@ -19,6 +19,17 @@ window.ChecklistCatalogSync = (() => {
         const before=old.get(id), next=pending.get(id), current=central.get(id);
         if (base && same(before,next)) continue;
         if (same(next,current)) continue;
+        if (field==='vehicles' && before && next && current) {
+          const resolved=copy(current);
+          let overlap=false;
+          for (const name of new Set([...Object.keys(before),...Object.keys(next)])) {
+            if (same(next[name],before[name]) || same(next[name],current[name])) continue;
+            if (!same(before[name],current[name])) { overlap=true; break; }
+            if (next[name]===undefined) delete resolved[name];
+            else resolved[name]=copy(next[name]);
+          }
+          if (!overlap) { merged.set(id,resolved); continue; }
+        }
         // Legacy drafts have no baseline: an absent row might have been deleted
         // centrally. Keep it pending for review rather than resurrecting it.
         if (!base || !same(before,current)) {
