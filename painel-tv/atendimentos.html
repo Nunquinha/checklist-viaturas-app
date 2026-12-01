@@ -3,9 +3,17 @@
 <title>Mapa de atendimentos · Checklist DER</title>
 <style>
 :root{color-scheme:dark;--bg:#081826;--panel:#10283b;--line:#2a465a;--ink:#eef6ff;--muted:#b5c9d9;--accent:#7dd3fc}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#17384e,transparent 65%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{width:min(1440px,100%);margin:auto;padding:clamp(16px,4vw,48px)}header,.bar,.road-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{color:#f6dc55;font-weight:750}h1{font-size:clamp(1.9rem,5vw,3.35rem);letter-spacing:-.045em;margin:.15em 0}h2{font-size:1.2rem;margin:0}h3{font-size:1rem}.muted,p{color:var(--muted)}p{margin:.3rem 0}.box,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:22px 0}.stat strong{display:block;font-size:2rem;color:var(--ink)}.stat:first-child{border-top:3px solid var(--accent)}button,input,select,.upload{font:inherit;color:var(--ink);background:#0c2132;border:1px solid #406079;border-radius:8px;padding:8px 10px;min-height:42px}button,.upload{cursor:pointer}button:hover,.upload:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible,.upload:focus-within{outline:2px solid var(--accent);outline-offset:3px}.upload{display:inline-flex;align-items:center;background:#164462;font-weight:650}.upload input{position:absolute;width:1px;height:1px;opacity:0}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}.filters label{display:grid;gap:4px;color:var(--muted);font-size:.86rem}.filters :is(input,select){width:100%}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}.road{padding:15px 0;border-bottom:1px solid var(--line)}.road-head b{color:var(--accent)}.segments{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 0;padding-top:10px;border-top:2px solid #39617c}.segment[aria-pressed=true]{background:#205379;border-color:var(--accent)}.segment small{color:var(--accent);margin-left:6px}.records{max-height:640px;overflow:auto;margin-top:10px}.record{border-bottom:1px solid var(--line);padding:10px 0}.record strong{display:block}.message{min-height:1.5em;margin-top:10px}footer{margin-top:18px;color:var(--muted);font-size:.86rem}@media(max-width:780px){.columns{grid-template-columns:1fr}}
+
+.route-volume{height:7px;margin:7px 0 9px;border-radius:99px;background:#203e55;overflow:hidden}.route-volume span{display:block;height:100%;background:linear-gradient(90deg,#3f92bc,#85d6fa);border-radius:inherit}
+#route-report{display:none}
+@media print{
+ @page{size:A4;margin:14mm}
+ :root{color-scheme:light}body{background:white;color:#162b39;font:11pt/1.4 system-ui}main{width:auto;padding:0}main>*{display:none!important}
+ #route-report{display:block!important}#route-report h1{margin:0 0 8px;font-size:23pt;border-bottom:3px solid #e5bc39;padding-bottom:8px}#route-report p{color:#344b59}#route-report table{width:100%;border-collapse:collapse;margin-top:14px}#route-report th,#route-report td{text-align:left;padding:6px 8px;border-bottom:1px solid #b9c6ce;vertical-align:top}#route-report thead{display:table-header-group}#route-report tr{break-inside:avoid}
+}
 </style>
 <main>
-<a href="./" style="color:var(--accent)">← Voltar ao painel</a><header><div><div class="brand">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><label class="upload">Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></header>
+<a href="./" style="color:var(--accent)">← Voltar ao painel</a><header><div><div class="brand">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><div class="bar"><button id="route-pdf" type="button" disabled>Gerar PDF por rota</button><label class="upload">Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></div></header>
 <p class="message" id="message" role="status"></p>
 <div class="stats" id="stats"></div>
 <section class="box"><div class="bar"><h2>Filtros</h2><button id="clear" type="button">Limpar filtros</button></div>
@@ -20,6 +28,7 @@
 <section class="box"><div class="bar"><h2 id="detail-title">Ocorrências</h2><button type="button" id="show-all" hidden>Ver todas</button></div><p id="detail-count"></p><div id="records" class="records"></div><button type="button" id="more" hidden>Mostrar mais</button></section>
 </div>
 <footer>Fonte CSV do sistema de atendimentos · dados armazenados neste navegador</footer>
+<section id="route-report"></section>
 </main>
 <script>
 const get=id=>document.getElementById(id);
@@ -88,6 +97,9 @@ function render(){
    const tile=node('div','','stat');tile.append(node('strong',num.format(count)),node('span',label,'muted'));return tile;
  }));
  const map=get('map');map.replaceChildren();
+ get('route-pdf').disabled=!rows.length;
+ const routeTotal=bins=>[...bins.values()].reduce((a,b)=>a+b,0);
+ const maximum=Math.max(1,...[...roads.values()].map(routeTotal));
  if(!roads.size)map.append(node('p',entries.size?'Nenhum trecho no recorte.':'Importe o CSV para carregar o mapa.'));
  for(const [road,bins] of [...roads].sort(([a],[b])=>a.localeCompare(b,'pt-BR',{numeric:true}))){
    const item=node('div','','road'),head=node('div','','road-head'),track=node('div','','segments');
@@ -98,8 +110,11 @@ function render(){
      button.append(node('small',num.format(count)));
      button.onclick=()=>{selected=key;limit=40;render();[...get('map').querySelectorAll('button')].find(b=>b.getAttribute('aria-pressed')==='true')?.focus();};track.append(button);
    }
-   item.append(head,track);map.append(item);
+   const volume=node('div','','route-volume'),fill=node('span','');
+   volume.setAttribute('aria-hidden','true');fill.style.width=(100*routeTotal(bins)/maximum)+'%';volume.append(fill);
+   item.append(head,volume,track);map.append(item);
  }
+ get('route-pdf').onclick=()=>printRoutes(rows,roads,routeTotal);
  const visible=selected?rows.filter(e=>e.km!==null&&segmentKey(e)===selected):rows;
  get('detail-title').textContent=selected?'Ocorrências em '+selected.replace('|',' · km '):'Ocorrências';
  get('detail-count').textContent=num.format(visible.length)+' protocolos';
@@ -112,6 +127,21 @@ function render(){
      node('small',e.at.slice(0,10).split('-').reverse().join('/')+' às '+e.at.slice(11,16)+' · '+e.status+' · Protocolo '+e.id));
    return card;
  }));
+}
+function printRoutes(rows,roads,routeTotal){
+ const report=get('route-report'), table=node('table',''), head=table.createTHead().insertRow();
+ for(const label of ['Rodovia','Total','Trechos de 10 km e quantidade'])head.append(node('th',label));
+ const body=table.createTBody();
+ for(const [road,bins] of [...roads].sort((a,b)=>routeTotal(b[1])-routeTotal(a[1])||a[0].localeCompare(b[0],'pt-BR',{numeric:true}))){
+   const row=body.insertRow();
+   for(const value of [road,num.format(routeTotal(bins)),[...bins].sort((a,b)=>a[0]-b[0]).map(([km,count])=>km+'–'+(km+10)+' km ('+num.format(count)+')').join(' · ')])row.append(node('td',value));
+ }
+ const labels={from:'De',to:'Até',road:'Rodovia',city:'Município',kind:'Tipo',status:'Status',start:'Hora inicial',end:'Hora final'};
+ const filters=Object.entries(labels).filter(([id])=>get(id).value).map(([id,label])=>label+' '+get(id).value);
+ report.replaceChildren(node('strong','DER · Mapa de atendimentos'),node('h1','Atendimentos por rota'),
+   node('p',filters.length?filters.join(' · '):'Toda a exportação importada'),
+   node('p',num.format(rows.length)+' protocolos · '+num.format(roads.size)+' rodovias · '+num.format(rows.filter(e=>!e.road||e.km===null).length)+' sem trecho identificado'),table);
+ window.print();
 }
 get('file').onchange=async event=>{
  const file=event.target.files[0];if(!file)return;
