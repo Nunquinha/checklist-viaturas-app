@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de atendimentos · Checklist DER</title>
+<style>
+:root{color-scheme:dark;--bg:#081826;--panel:#10283b;--line:#2a465a;--ink:#eef6ff;--muted:#b5c9d9;--accent:#7dd3fc}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#17384e,transparent 65%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{width:min(1440px,100%);margin:auto;padding:clamp(16px,4vw,48px)}header,.bar,.road-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{color:#f6dc55;font-weight:750}h1{font-size:clamp(1.9rem,5vw,3.35rem);letter-spacing:-.045em;margin:.15em 0}h2{font-size:1.2rem;margin:0}h3{font-size:1rem}.muted,p{color:var(--muted)}p{margin:.3rem 0}.box,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:22px 0}.stat strong{display:block;font-size:2rem;color:var(--ink)}.stat:first-child{border-top:3px solid var(--accent)}button,input,select,.upload{font:inherit;color:var(--ink);background:#0c2132;border:1px solid #406079;border-radius:8px;padding:8px 10px;min-height:42px}button,.upload{cursor:pointer}button:hover,.upload:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible,.upload:focus-within{outline:2px solid var(--accent);outline-offset:3px}.upload{display:inline-flex;align-items:center;background:#164462;font-weight:650}.upload input{position:absolute;width:1px;height:1px;opacity:0}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}.filters label{display:grid;gap:4px;color:var(--muted);font-size:.86rem}.filters :is(input,select){width:100%}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}.road{padding:15px 0;border-bottom:1px solid var(--line)}.road-head b{color:var(--accent)}.segments{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 0;padding-top:10px;border-top:2px solid #39617c}.segment[aria-pressed=true]{background:#205379;border-color:var(--accent)}.segment small{color:var(--accent);margin-left:6px}.records{max-height:640px;overflow:auto;margin-top:10px}.record{border-bottom:1px solid var(--line);padding:10px 0}.record strong{display:block}.message{min-height:1.5em;margin-top:10px}footer{margin-top:18px;color:var(--muted);font-size:.86rem}@media(max-width:780px){.columns{grid-template-columns:1fr}}
+</style>
+<main>
+<a href="./" style="color:var(--accent)">← Voltar ao painel</a><header><div><div class="brand">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><label class="upload">Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></header>
+<p class="message" id="message" role="status"></p>
+<div class="stats" id="stats"></div>
+<section class="box"><div class="bar"><h2>Filtros</h2><button id="clear" type="button">Limpar filtros</button></div>
+<div class="filters" id="filters">
+<label>De<input type="date" id="from"></label><label>Até<input type="date" id="to"></label>
+<label>Rodovia<select id="road"></select></label><label>Município<select id="city"></select></label>
+<label>Tipo<select id="kind"></select></label><label>Status<select id="status"></select></label>
+<label>Hora inicial<input type="time" id="start"></label><label>Hora final<input type="time" id="end"></label>
+</div></section>
+<div class="columns" style="margin-top:14px">
+<section class="box"><h2>Mapa linear por rodovia</h2><p>Trechos de 10 km, em ordem crescente. Selecione um trecho para ver seus protocolos.</p><div id="map"></div></section>
+<section class="box"><div class="bar"><h2 id="detail-title">Ocorrências</h2><button type="button" id="show-all" hidden>Ver todas</button></div><p id="detail-count"></p><div id="records" class="records"></div><button type="button" id="more" hidden>Mostrar mais</button></section>
+</div>
+<footer>Fonte CSV do sistema de atendimentos · dados armazenados neste navegador</footer>
+</main>
+<script>
+const get=id=>document.getElementById(id);
+const storageKey='der-atendimentos-mapa-v1';
+const num=new Intl.NumberFormat('pt-BR');
+let entries=new Map(), selected=null, limit=40;
+function readCSV(text){
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){
+   const char=text[i];
+   if(char==='"' && (quoted || !field)){if(quoted && text[i+1]==='"'){field+='"';i++;}else quoted=!quoted;}
+   else if(!quoted && char===';'){row.push(field);field='';}
+   else if(!quoted && (char==='\n'||char==='\r')){
+     if(char==='\r'&&text[i+1]==='\n')i++;
+     row.push(field);if(row.some(cell=>cell.trim()))rows.push(row);row=[];field='';
+   }else field+=char;
+ }
+ if(quoted)throw Error('O arquivo tem um campo com aspas incompletas.');
+ row.push(field);if(row.some(cell=>cell.trim()))rows.push(row);
+ return rows;
+}
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function parse(text){
+ const [raw,...rows]=readCSV(text);
+ const header=(raw||[]).map(fold);
+ const columns=['protocolo','localizacao','ocorrencias','sub-ocorrencia','status','data'].map(label=>header.indexOf(label));
+ if(columns.includes(-1))throw Error('O CSV precisa ter Protocolo, Localização, Ocorrências, Sub-Ocorrência, Status e Data.');
+ let ignored=0;const records=[];
+ for(const row of rows){
+   const [id,location,kind,sub,status,date]=columns.map(i=>(row[i]||'').trim());
+   const d=date.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2})(?::(\d{2}))?$/);
+   if(!id||!d){ignored++;continue;}
+   const match=location.match(/^\s*([A-Z]{2,5})\s*-?\s*(\d+(?:\/\d+)?)\s*-\s*km\s+(\d+(?:[.,]\d+)?)\s*(?:-\s*(.+))?$/i);
+   records.push({id,location,kind,sub,status,at:d[3]+'-'+d[2]+'-'+d[1]+'T'+d[4]+':'+(d[5]||'00'),road:match?match[1].toUpperCase()+' '+match[2]:'',km:match?Number(match[3].replace(',','.')):null,city:match?.[4]?.trim()||''});
+ }
+ return {records,ignored};
+}
+function node(tag,label,cls){const el=document.createElement(tag);el.textContent=label;if(cls)el.className=cls;return el;}
+const segmentKey=e=>e.road+'|'+Math.floor(e.km/10)*10;
+function options(){
+ for(const [id,key] of [['road','road'],['city','city'],['kind','kind'],['status','status']]){
+   const select=get(id),old=select.value;
+   const values=[...new Set([...entries.values()].map(e=>e[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+   select.replaceChildren(new Option(id==='status'?'Todos':'Todas',''),...values.map(v=>new Option(v,v)));
+   if(values.includes(old))select.value=old;
+ }
+}
+function filtered(){
+ const v=id=>get(id).value,start=v('start'),end=v('end');
+ return [...entries.values()].filter(e=>{
+   const date=e.at.slice(0,10),hour=e.at.slice(11,16);
+   const inTime=start&&end&&start>end?hour>=start||hour<=end:(!start||hour>=start)&&(!end||hour<=end);
+   return inTime&&(!v('from')||date>=v('from'))&&(!v('to')||date<=v('to'))&&
+     ['road','city','kind','status'].every(id=>!v(id)||e[id]===v(id));
+ }).sort((a,b)=>b.at.localeCompare(a.at)||b.id.localeCompare(a.id));
+}
+function render(){
+ const rows=filtered(), roads=new Map();
+ for(const e of rows){
+   if(!e.road||e.km===null)continue;
+   if(!roads.has(e.road))roads.set(e.road,new Map());
+   const bins=roads.get(e.road),km=Math.floor(e.km/10)*10;
+   bins.set(km,(bins.get(km)||0)+1);
+ }
+ get('stats').replaceChildren(...[['Protocolos no recorte',rows.length],['Encerrados',rows.filter(e=>fold(e.status)==='encerrado').length],['Rodovias mapeadas',roads.size],['Sem trecho identificado',rows.filter(e=>!e.road||e.km===null).length]].map(([label,count])=>{
+   const tile=node('div','','stat');tile.append(node('strong',num.format(count)),node('span',label,'muted'));return tile;
+ }));
+ const map=get('map');map.replaceChildren();
+ if(!roads.size)map.append(node('p',entries.size?'Nenhum trecho no recorte.':'Importe o CSV para carregar o mapa.'));
+ for(const [road,bins] of [...roads].sort(([a],[b])=>a.localeCompare(b,'pt-BR',{numeric:true}))){
+   const item=node('div','','road'),head=node('div','','road-head'),track=node('div','','segments');
+   head.append(node('b',road),node('small',num.format([...bins.values()].reduce((a,b)=>a+b,0))+' ocorrências'));
+   for(const [km,count] of [...bins].sort(([a],[b])=>a-b)){
+     const key=road+'|'+km,button=node('button',km+'–'+(km+10)+' km','segment');button.type='button';
+     button.setAttribute('aria-pressed',String(selected===key));
+     button.append(node('small',num.format(count)));
+     button.onclick=()=>{selected=key;limit=40;render();[...get('map').querySelectorAll('button')].find(b=>b.getAttribute('aria-pressed')==='true')?.focus();};track.append(button);
+   }
+   item.append(head,track);map.append(item);
+ }
+ const visible=selected?rows.filter(e=>e.km!==null&&segmentKey(e)===selected):rows;
+ get('detail-title').textContent=selected?'Ocorrências em '+selected.replace('|',' · km '):'Ocorrências';
+ get('detail-count').textContent=num.format(visible.length)+' protocolos';
+ get('show-all').hidden=!selected;
+ get('more').hidden=limit>=visible.length;
+ get('records').replaceChildren(...visible.slice(0,limit).map(e=>{
+   const card=node('div','','record');
+   card.append(node('strong',e.sub||e.kind||'Ocorrência'),
+     node('div',e.location||'Localização indisponível','muted'),
+     node('small',e.at.slice(0,10).split('-').reverse().join('/')+' às '+e.at.slice(11,16)+' · '+e.status+' · Protocolo '+e.id));
+   return card;
+ }));
+}
+get('file').onchange=async event=>{
+ const file=event.target.files[0];if(!file)return;
+ try{
+   const bytes=await file.arrayBuffer();
+   let content;
+   try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{content=new TextDecoder('windows-1252').decode(bytes);}
+   const {records,ignored}=parse(content);
+   const next=new Map(entries);let added=0,updated=0;
+   for(const row of records){
+     if(!next.has(row.id))added++;
+     else if(JSON.stringify(next.get(row.id))!==JSON.stringify(row))updated++;
+     next.set(row.id,row);
+   }
+   localStorage.setItem(storageKey,JSON.stringify([...next]));
+   entries=next;selected=null;limit=40;options();render();
+   get('message').textContent=num.format(added)+' novos · '+num.format(updated)+' atualizados · '+num.format(records.length-added-updated)+' já importados'+(ignored?' · '+ignored+' linhas sem protocolo ou data':'');
+ }catch(error){get('message').textContent='Falha ao importar. '+error.message;}
+ finally{event.target.value='';}
+};
+get('filters').oninput=()=>{selected=null;limit=40;render();};
+get('clear').onclick=()=>{for(const control of get('filters').querySelectorAll('input,select'))control.value='';selected=null;limit=40;render();};
+get('show-all').onclick=()=>{selected=null;limit=40;render();};
+get('more').onclick=()=>{limit+=40;render();};
+try{entries=new Map(JSON.parse(localStorage.getItem(storageKey)||'[]'));}catch{get('message').textContent='Importe o CSV para iniciar uma sessão neste navegador.';}
+options();render();
+</script></html>
