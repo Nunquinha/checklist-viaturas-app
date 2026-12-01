@@ -11,9 +11,15 @@
  :root{color-scheme:light}body{background:white;color:#162b39;font:11pt/1.4 system-ui}main{width:auto;padding:0}main>*{display:none!important}
  #route-report{display:block!important}#route-report h1{margin:0 0 8px;font-size:23pt;border-bottom:3px solid #e5bc39;padding-bottom:8px}#route-report p{color:#344b59}#route-report table{width:100%;border-collapse:collapse;margin-top:14px}#route-report th,#route-report td{text-align:left;padding:6px 8px;border-bottom:1px solid #b9c6ce;vertical-align:top}#route-report thead{display:table-header-group}#route-report tr{break-inside:avoid}
 }
+
+@media screen{
+.back-link{display:inline-flex;color:var(--muted);text-decoration:none;margin-bottom:16px;font-size:.9rem}.back-link:hover{color:var(--accent);text-decoration:underline}
+header{border:1px solid #304e64;border-radius:22px;padding:clamp(18px,4vw,32px);background:linear-gradient(115deg,#172e42,#102b40);box-shadow:0 8px 30px #020a1540}.brand{display:flex;align-items:center;gap:10px}.brand img{width:40px;height:40px;object-fit:contain;background:#fff;border-radius:8px;padding:3px}.upload{background:#8ad8f4;color:#072336;border-color:transparent}.upload:hover{background:#b6eaff}.message:empty{display:none}
+.stats{gap:14px}.stat{border-radius:15px;padding:16px 20px}.stat strong{font-variant-numeric:tabular-nums;letter-spacing:-.04em}.box{border-radius:17px}.road{padding:12px;margin-top:12px;border:1px solid var(--line);background:#0c2233;border-radius:12px}.road-head b{font-size:1.1rem}.road-head small{background:#18374e;border-radius:99px;padding:3px 9px}.segments{margin-top:0;border:0;padding-top:3px}.segment{font-size:.86rem;min-height:38px}.record{padding:12px 4px}.record small{color:var(--muted)}
+}
 </style>
 <main>
-<a href="./" style="color:var(--accent)">← Voltar ao painel</a><header><div><div class="brand">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><div class="bar"><button id="route-pdf" type="button" disabled>Gerar PDF por rota</button><label class="upload">Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></div></header>
+<a href="./" class="back-link">← Voltar ao painel</a><header><div><div class="brand"><img src="../logo-der.jpg" alt="DER">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><div class="bar"><button id="route-pdf" type="button" disabled>Gerar PDF por rota</button><label class="upload">Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></div></header>
 <p class="message" id="message" role="status"></p>
 <div class="stats" id="stats"></div>
 <section class="box"><div class="bar"><h2>Filtros</h2><button id="clear" type="button">Limpar filtros</button></div>
