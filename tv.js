@@ -334,6 +334,7 @@ function startPanel() {
   document.body.classList.toggle('km-only',kmView);
   const switchView=get('switch-panel-view');
   switchView.href='./painel-tv/'+(kmView?(demo?'?demo=1':''):(demo?'?demo=1&view=km':'?view=km'));
+    switchView.hidden=!kmView;
   switchView.textContent=kmView?'Painel completo':'Painel de km';
   if (kmView) {
     get('panel-heading').textContent='Quilometragem da frota';
