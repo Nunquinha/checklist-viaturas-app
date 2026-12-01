@@ -213,7 +213,7 @@ function refresh() {
       const item=list[index], label=document.createElement('label'), input=document.createElement('input'), edit=document.createElement('button');
       edit.type='button';edit.textContent='Editar item';
       edit.onclick=()=>{
-        editingItem=item.id;catalog.elements.title.value=item.title;catalog.elements.critical.checked=item.critical;
+        editingItem=item.id;catalog.elements.title.value=item.title;
         catalog.elements.expected.value=item.expected??'';
         catalog.elements.all.checked=itemScopes(item).includes('all');catalog.elements.photo.value='';renderScopes(itemScopes(item));
         byId('save-item').textContent='Salvar alterações';byId('cancel-item').hidden=false;
@@ -292,12 +292,12 @@ catalog.onsubmit=async event=>{
   const original=state.items.find(entry=>entry.id===editingItem);
   const expected = catalog.elements.expected.value==='' ? null : catalog.elements.expected.valueAsNumber;
   if(expected!==null&&(!Number.isInteger(expected)||expected<1||expected>9999))return alert('Informe uma quantidade esperada entre 1 e 9999.');
-  const item={...original,id:original?.id||String(Date.now()),title,scopes,expected,critical:catalog.elements.critical.checked,active:original?.active??true};
+  const item={...original,id:original?.id||String(Date.now()),title,scopes,expected,critical:original?.critical??false,active:original?.active??true};
   const button=byId('save-item'), file=catalog.elements.photo.files[0];
   byId('cancel-item').disabled=true;
   button.disabled=true;
   try{if(file)item.photo=await preparePhoto(file);}catch(error){alert(error.message);return;}finally{button.disabled=false;byId('cancel-item').disabled=false;}
-  const items=original?state.items.map(entry=>entry.id===item.id?{...entry,title:item.title,scopes:item.scopes,expected:item.expected,critical:item.critical,...(file?{photo:item.photo}:{})}:entry):[...state.items,item];
+  const items=original?state.items.map(entry=>entry.id===item.id?{...entry,title:item.title,scopes:item.scopes,expected:item.expected,...(file?{photo:item.photo}:{})}:entry):[...state.items,item];
   if(save({...state,items})){resetCatalog();refresh();renderChecks();byId('catalog-status').textContent=original?'Alterações salvas.':'Item adicionado.';}
 };
 const vehicleDailyChecks = [
