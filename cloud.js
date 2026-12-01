@@ -416,7 +416,8 @@
       for (const record of state.records.filter(record=>!record.cloudSaved)) {
         const {cloudSaved,...body} = record;
         const receipt = await rpcSync('saveRecord',{kind:'daily',record:body});
-        if (receipt?.id!==record.id) throw Error('A base ainda não confirmou este checklist. O envio será tentado novamente.');
+        const storageId = 'daily-'+record.prefix+'-'+record.id;
+        if (receipt?.id!==record.id && receipt?.id!==storageId) throw Error('A base ainda não confirmou este checklist. O envio será tentado novamente.');
         if (dailyReceipt===record.id) showDailyReceipt(record,true);
         if (!isVehicleSession()) await dailyHistory(syncSuffix,[{...record,cloudSaved:true}]);
         if (suffix()!==syncSuffix || !active()) throw Error('A conta mudou durante a sincronização.');
