@@ -296,6 +296,7 @@
     dailyReceipt = null;
     byId('daily-receipt-status').textContent = '';
     session = next;
+    byId('export-pending-catalog').hidden = !active() || !canEditCatalog();
     requestedUpdate=0;
     updateBanner.hidden=true;
     savedNotice = '';
@@ -720,6 +721,7 @@
   };
   const exportPending=byId('export-pending-catalog');
   exportPending.onclick=()=>{
+    if (!active() || !canEditCatalog()) return;
     const payload={format:'checklist-catalog-draft-v1',exportedAt:new Date().toISOString(),
       account:session?.user?.email || '',version:state.version,dirty:state.dirty,
       catalog:ChecklistCatalogSync.snapshot(state),base:state.catalogBase || null};
