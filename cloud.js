@@ -412,12 +412,21 @@
       if(suffix()!==syncSuffix || !active())throw Error('A conta mudou durante a sincronização.');
       return result;
     };
+    let dailyUploadFailure;
     async function sendDailyRecords() {
       for (const record of state.records.filter(record=>!record.cloudSaved)) {
         const {cloudSaved,...body} = record;
-        const receipt = await rpcSync('saveRecord',{kind:'daily',record:body});
-        const storageId = 'daily-'+record.prefix+'-'+record.id;
-        if (receipt?.id!==record.id && receipt?.id!==storageId) throw Error('A base ainda não confirmou este checklist. O envio será tentado novamente.');
+        try {
+          const receipt = await rpcSync('saveRecord',{kind:'daily',record:body});
+          const storageId = 'daily-'+record.prefix+'-'+record.id;
+          if (receipt?.id!==record.id && receipt?.id!==storageId)
+            throw Error('A base ainda não confirmou este checklist. O envio será tentado novamente.');
+        } catch (failure) {
+          if (suffix()!==syncSuffix || !active() || !navigator.onLine ||
+              /^(Conexão indisponível|Acesso expirado ou removido)/.test(failure.message)) throw failure;
+          dailyUploadFailure ??= failure;
+          continue;
+        }
         if (dailyReceipt===record.id) showDailyReceipt(record,true);
         if (!isVehicleSession()) await dailyHistory(syncSuffix,[{...record,cloudSaved:true}]);
         if (suffix()!==syncSuffix || !active()) throw Error('A conta mudou durante a sincronização.');
@@ -535,6 +544,7 @@
           removeEvidence('incidents',localIncident.map(record=>record.id))
         ]);
         const [pendingFortnight,pendingIncident]=await Promise.all([inspections(),incidents()]);
+        if (dailyUploadFailure) throw dailyUploadFailure;
         again=state.dirty || state.records.some(row=>!row.cloudSaved) ||
           pendingFortnight.some(row=>!row.cloudSaved) || pendingIncident.some(row=>!row.cloudSaved);
         updateStatus(again?'Enviando alterações pendentes…':'Dados sincronizados',again?'offline':'online');
