@@ -1,0 +1,23 @@
+{
+  "id": "/checklist-viaturas-app/painel-tv/",
+  "name": "Painel Checklist DER",
+  "short_name": "Painel DER",
+  "lang": "pt-BR",
+  "start_url": "/checklist-viaturas-app/painel-tv/",
+  "scope": "/checklist-viaturas-app/painel-tv/",
+  "display": "standalone",
+  "theme_color": "#10283b",
+  "background_color": "#081826",
+  "icons": [
+    {
+      "src": "../icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
