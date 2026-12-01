@@ -16,7 +16,8 @@
 header{border:1px solid #304e64;border-radius:22px;padding:clamp(18px,4vw,32px);background:linear-gradient(115deg,#172e42,#102b40);box-shadow:0 8px 30px #020a1540}.brand{display:flex;align-items:center;gap:10px}.brand img{width:40px;height:40px;object-fit:contain;background:#fff;border-radius:8px;padding:3px}.upload{background:#8ad8f4;color:#072336;border-color:transparent}.upload:hover{background:#b6eaff}.message:empty{display:none}
 .stats{gap:14px}.stat{border-radius:15px;padding:16px 20px}.stat strong{font-variant-numeric:tabular-nums;letter-spacing:-.04em}.box{border-radius:17px}.road{padding:12px;margin-top:12px;border:1px solid var(--line);background:#0c2233;border-radius:12px}.road-head b{font-size:1.1rem}.road-head small{background:#18374e;border-radius:99px;padding:3px 9px}.segments{margin-top:0;border:0;padding-top:3px}.segment{font-size:.86rem;min-height:38px}.record{padding:12px 4px}.record small{color:var(--muted)}
 }
-[hidden]{display:none!important}</style>
+[hidden]{display:none!important}.compare-table{width:100%;border-collapse:collapse}.compare-table th,.compare-table td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}#compare-output{overflow:auto}.row-pick{display:flex;align-items:center;gap:8px}.row-pick input{min-height:auto}.row-pick strong{display:inline}#assign-controls{margin:10px 0;justify-content:flex-start}
+</style>
 <main>
 <a href="./" class="back-link">← Voltar ao painel</a><header><div><div class="brand"><img src="../logo-der.jpg" alt="DER">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><div class="bar"><button id="route-pdf" type="button" disabled>Gerar PDF por rota</button><button id="refresh-data" type="button">Atualizar</button><label class="upload" id="import-control" hidden>Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></div></header>
 <p class="message" id="message" role="status"></p>
@@ -28,9 +29,10 @@ header{border:1px solid #304e64;border-radius:22px;padding:clamp(18px,4vw,32px);
 <label>Tipo<select id="kind"></select></label><label>Status<select id="status"></select></label>
 <label>Hora inicial<input type="time" id="start"></label><label>Hora final<input type="time" id="end"></label>
 </div></section>
+<section class="box" style="margin-top:14px"><div class="bar"><h2>km × Atendimentos por base</h2><button id="compare-base" type="button">Consultar período</button></div><p>Use os campos De e Até acima. A comparação usa todos os eventos encerrados vinculados à base no período.</p><p id="compare-status" role="status"></p><div id="compare-output"></div></section>
 <div class="columns" style="margin-top:14px">
 <section class="box"><h2>Mapa linear por rodovia</h2><p>Trechos de 10 km, em ordem crescente. Selecione um trecho para ver seus protocolos.</p><div id="map"></div></section>
-<section class="box"><div class="bar"><h2 id="detail-title">Ocorrências</h2><button type="button" id="show-all" hidden>Ver todas</button></div><p id="detail-count"></p><div id="records" class="records"></div><button type="button" id="more" hidden>Mostrar mais</button></section>
+<section class="box"><div class="bar"><h2 id="detail-title">Ocorrências</h2><button type="button" id="show-all" hidden>Ver todas</button></div><p id="detail-count"></p><div class="bar" id="assign-controls" hidden><label>Base que atendeu <select id="assign-base"><option value="">Selecione</option><option value="1">Itapetininga</option><option value="2">Capão Bonito</option><option value="4">Itapeva</option><option value="5">Sorocaba</option><option value="8">Tatuí</option></select></label><button id="select-unassigned" type="button">Marcar sem base no recorte</button><button id="apply-base" type="button">Vincular selecionados</button></div><div id="records" class="records"></div><button type="button" id="more" hidden>Mostrar mais</button></section>
 </div>
 <footer>Fonte CSV do sistema de atendimentos · base compartilhada do Checklist DER</footer>
 
@@ -59,7 +61,7 @@ async function rpc(action,body,token){
 }
 async function refreshAttendance(message){
  const token=sessionToken();
- if(activeToken!==token){entries.clear();selected=null;options();render();activeToken=token;}
+ if(activeToken!==token){entries.clear();marked.clear();selected=null;get('compare-output').replaceChildren();options();render();activeToken=token;}
  get('import-control').hidden=true;
  if(!token){get('message').textContent='Entre no Painel DER com um perfil de Administração ou Gestão para consultar a base.';return;}
  get('message').textContent='Consultando a base compartilhada…';
@@ -72,6 +74,7 @@ async function refreshAttendance(message){
  }catch(error){if(sessionToken()===token)get('message').textContent=error.message;}
 }
 const num=new Intl.NumberFormat('pt-BR');
+const marked=new Set();
 let entries=new Map(), selected=null, limit=40;
 function readCSV(text){
  const rows=[];let row=[],field='',quoted=false;
@@ -158,9 +161,15 @@ function render(){
  get('detail-count').textContent=num.format(visible.length)+' protocolos';
  get('show-all').hidden=!selected;
  get('more').hidden=limit>=visible.length;
+ get('assign-controls').hidden=!visible.length;
  get('records').replaceChildren(...visible.slice(0,limit).map(e=>{
    const card=node('div','','record');
-   card.append(node('strong',e.sub||e.kind||'Ocorrência'),
+   const pick=node('label','','row-pick'),checkbox=document.createElement('input');
+   checkbox.type='checkbox';checkbox.checked=marked.has(e.id);
+   checkbox.setAttribute('aria-label','Selecionar protocolo '+e.id);
+   checkbox.onchange=()=>{if(checkbox.checked)marked.add(e.id);else marked.delete(e.id);};
+   pick.append(checkbox,node('strong',e.sub||e.kind||'Ocorrência'));
+   card.append(pick,node('small',e.base?'Base que atendeu · '+(bases.find(([code])=>code===e.base)?.[1]||e.base):'Sem base vinculada'),
      node('div',e.location||'Localização indisponível','muted'),
      node('small',e.at.slice(0,10).split('-').reverse().join('/')+' às '+e.at.slice(11,16)+' · '+e.status+' · Protocolo '+e.id));
    return card;
@@ -208,10 +217,60 @@ get('file').onchange=async event=>{
  }catch(error){get('message').textContent='Falha ao importar. '+error.message;}
  finally{event.target.value='';busy=false;get('file').disabled=get('refresh-data').disabled=false;}
 };
-get('filters').oninput=()=>{selected=null;limit=40;render();};
+get('filters').oninput=()=>{selected=null;limit=40;marked.clear();get('compare-output').replaceChildren();get('compare-status').textContent='';render();};
 get('clear').onclick=()=>{for(const control of get('filters').querySelectorAll('input,select'))control.value='';selected=null;limit=40;render();};
 get('show-all').onclick=()=>{selected=null;limit=40;render();};
 get('more').onclick=()=>{limit+=40;render();};
+get('select-unassigned').onclick=()=>{
+ for(const row of filtered())if(!row.base&&(!selected||(row.km!==null&&segmentKey(row)===selected)))marked.add(row.id);
+ render();
+};
+get('apply-base').onclick=async()=>{
+ const token=sessionToken(),base=get('assign-base').value,button=get('apply-base');
+ if(!token||!base||!marked.size){get('message').textContent='Selecione a base e pelo menos um protocolo.';return;}
+ button.disabled=true;
+ try{
+  const result=await rpc('assignAttendanceBase',{ids:[...marked],base},token);
+  if(sessionToken()!==token)return;
+  marked.clear();
+  get('compare-output').replaceChildren();
+  get('compare-status').textContent='';
+  await refreshAttendance(num.format(result.updated)+' protocolos vinculados à base.');
+ }catch(error){get('message').textContent=error.message;}finally{button.disabled=false;}
+};
+get('compare-base').onclick=async()=>{
+ const token=sessionToken(),from=get('from').value,to=get('to').value,status=get('compare-status'),button=get('compare-base');
+ get('compare-output').replaceChildren();
+ if(!token||!from||!to||from>to){status.textContent='Selecione um período válido nos campos De e Até.';return;}
+ button.disabled=true;status.textContent='Consultando a quilometragem no Checklist DER…';
+ try{
+  const since=Date.parse(from+'T00:00:00-03:00'),until=Date.parse(to+'T23:59:59.999-03:00');
+  const readings=new Map();let cursor=null;
+  do{
+   const batch=await rpc('listRecords',{cursor},token);
+   if(sessionToken()!==token)return;
+   for(const {kind,record} of batch.records){
+    const at=Date.parse(record.inspected||record.exchange);
+    if(kind==='daily'&&Number.isFinite(at)&&at<=until)readings.set(record.id,{...record,at});
+   }
+   cursor=batch.cursor;
+  }while(cursor>0);
+  if(get('from').value!==from||get('to').value!==to)return;
+  const {totals,skipped}=shiftMileage(readings.values(),since);
+  const closed=[...entries.values()].filter(row=>row.at.slice(0,10)>=from&&row.at.slice(0,10)<=to&&fold(row.status)==='encerrado');
+  const table=node('table','','compare-table'),header=table.createTHead().insertRow(),body=table.createTBody();
+  for(const label of ['Base','km rodados','Eventos atendidos','km por evento'])header.append(node('th',label));
+  for(const [code,label] of bases){
+   const vehicles=totals.filter(row=>firstPrefixDigit(row.prefix)===code),km=kilometers(vehicles),count=closed.filter(row=>row.base===code).length;
+   const rate=vehicles.length&&count?new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(km/count)+' km':'—';
+   const row=body.insertRow();
+   for(const text of [label,vehicles.length?num.format(km)+' km':'Sem leitura suficiente',num.format(count),rate])row.append(node('td',text));
+  }
+  const unlinked=closed.filter(row=>!row.base).length;
+  status.textContent=num.format(unlinked)+' eventos encerrados sem base vinculada · '+num.format(skipped)+' intervalos de odômetro descartados.';
+  get('compare-output').append(table);
+ }catch(error){status.textContent='Não foi possível cruzar os dados. '+error.message;}finally{button.disabled=false;}
+};
 get('refresh-data').onclick=()=>{if(!busy)void refreshAttendance();};
 window.addEventListener('storage',event=>{if(event.key===sessionKey||event.key===null)void refreshAttendance();});
 options();render();void refreshAttendance();
