@@ -509,6 +509,7 @@ const dailyDraftLifetime=60*60*1000, dailyDraftWarning=10*60*1000;
 let dailyDraftTimer, dailyDraftWarnedAt;
 function showChecklistNotice(title,message) {
   const dialog=byId('checklist-notice-dialog');
+  delete dialog.dataset.dailyReceipt;
   byId('checklist-notice-title').textContent=title;
   byId('checklist-notice-message').textContent=message;
   if (!dialog.open) dialog.showModal();
@@ -735,7 +736,7 @@ handover.onsubmit=event=>{
   draftStatus('Preencha o próximo na passagem de turno.','Checklist concluído');
   handover.reset();handoverStarted=null;resumed=null;fields.vehicle.disabled=Boolean(window.checklistCloud?.vehicle);byId('resuming').hidden=true;
   shown=[];buildPads([]);refresh();renderChecks();page('historico');
-  if(window.checklistCloud) window.checklistCloud.recordSaved('Checklist diário concluído e salvo');
+  if(window.checklistCloud) window.checklistCloud.recordSaved('Checklist diário concluído e salvo',record);
   else showChecklistNotice('Checklist diário concluído','Registro salvo neste aparelho.');
 };
 const odometerEdit=byId('odometer-edit');

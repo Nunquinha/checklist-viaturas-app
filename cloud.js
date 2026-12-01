@@ -18,6 +18,7 @@
   let retryTimer, retryDelay = 5000;
   let queueRequest = 0;
   let savedNotice = '';
+  let dailyReceipt = null;
   let requestedUpdate=0, applyingUpdate=false;
   const updateKey='checklist-der-applied-update-v1';
   const updateBanner=byId('fleet-update-banner'), updateButton=byId('fleet-update-apply');
@@ -199,7 +200,26 @@
     state=next;
   }
 
-  function recordSaved(label) {
+  function showDailyReceipt(record, received) {
+    const title = received ? 'Checklist recebido pela base' : 'Checklist salvo neste celular';
+    const protocol = record.prefix+' · '+time(record.inspected)+' · Protocolo '+record.id;
+    const detail = received ? protocol : protocol+' · Aguardando envio. Mantenha o app aberto quando tiver sinal.';
+    const dialog = byId('checklist-notice-dialog');
+    if (!received || (dialog.open && dialog.dataset.dailyReceipt===record.id)) {
+      showChecklistNotice(title,detail);
+      dialog.dataset.dailyReceipt = record.id;
+    }
+    byId('daily-receipt-status').textContent = title+' · '+detail;
+  }
+
+  function recordSaved(label, record) {
+    if (record) {
+      dailyReceipt = record.id;
+      showDailyReceipt(record,false);
+      refreshPendingQueue();
+      schedule();
+      return;
+    }
     const message = byId('notice');
     savedNotice = label+' no aparelho. '+(navigator.onLine
       ? 'Aguarde a confirmação do envio.'
@@ -273,6 +293,8 @@
   function changeSession(next,initialCatalog) {
     if (database) database.then(db=>db.close()).catch(()=>{});
     database = undefined;
+    dailyReceipt = null;
+    byId('daily-receipt-status').textContent = '';
     session = next;
     requestedUpdate=0;
     updateBanner.hidden=true;
@@ -423,6 +445,17 @@
         }
       }
       if (Number.isSafeInteger(appUpdateCommand) && appUpdateCommand>requestedUpdate) requestedUpdate=appUpdateCommand;
+      for (const record of state.records.filter(record=>!record.cloudSaved)) {
+        const {cloudSaved,...body} = record;
+        const receipt = await rpcSync('saveRecord',{kind:'daily',record:body});
+        if (receipt?.id!==record.id) throw Error('A base ainda não confirmou este checklist. O envio será tentado novamente.');
+        if (dailyReceipt===record.id) showDailyReceipt(record,true);
+        if (!isVehicleSession()) await dailyHistory(syncSuffix,[{...record,cloudSaved:true}]);
+        if (suffix()!==syncSuffix || !active()) return;
+        const next = {...state,records:state.records.map(entry=>entry.id===record.id?{...entry,cloudSaved:true}:entry)};
+        write(next);
+        state = next;
+      }
       const local = state;
       if (local.dirty) {
         let draft={version:local.version,...ChecklistCatalogSync.snapshot(local)};
@@ -472,15 +505,6 @@
         } else if(state.dirty) again = true;
       }
 
-      for (const record of state.records.filter(record=>!record.cloudSaved)) {
-        const {cloudSaved,...body} = record;
-        await rpcSync('saveRecord',{kind:'daily',record:body});
-        if (!isVehicleSession()) await dailyHistory(syncSuffix,[{...record,cloudSaved:true}]);
-        if (suffix()!==syncSuffix || !active()) return;
-        const next = {...state,records:state.records.map(entry=>entry.id===record.id?{...entry,cloudSaved:true}:entry)};
-        write(next);
-        state = next;
-      }
       const [localFortnight,localIncident] = await Promise.all([inspections(),incidents()]);
       for (const record of localFortnight.filter(record=>!record.cloudSaved)) {
         const {cloudSaved,...body} = record;
