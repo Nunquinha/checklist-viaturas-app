@@ -9,12 +9,7 @@
 :root{color-scheme:dark;--bg:#081826;--panel:#10283b;--line:#2a465a;--ink:#eef6ff;--muted:#b5c9d9;--accent:#7dd3fc}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#17384e,transparent 65%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{width:min(1440px,100%);margin:auto;padding:clamp(16px,4vw,48px)}header,.bar,.road-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{color:#f6dc55;font-weight:750}h1{font-size:clamp(1.9rem,5vw,3.35rem);letter-spacing:-.045em;margin:.15em 0}h2{font-size:1.2rem;margin:0}h3{font-size:1rem}.muted,p{color:var(--muted)}p{margin:.3rem 0}.box,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:22px 0}.stat strong{display:block;font-size:2rem;color:var(--ink)}.stat:first-child{border-top:3px solid var(--accent)}button,input,select,.upload{font:inherit;color:var(--ink);background:#0c2132;border:1px solid #406079;border-radius:8px;padding:8px 10px;min-height:42px}button,.upload{cursor:pointer}button:hover,.upload:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible,.upload:focus-within{outline:2px solid var(--accent);outline-offset:3px}.upload{display:inline-flex;align-items:center;background:#164462;font-weight:650}.upload input{position:absolute;width:1px;height:1px;opacity:0}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}.filters label{display:grid;gap:4px;color:var(--muted);font-size:.86rem}.filters :is(input,select){width:100%}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}.road{padding:15px 0;border-bottom:1px solid var(--line)}.road-head b{color:var(--accent)}.segments{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 0;padding-top:10px;border-top:2px solid #39617c}.segment[aria-pressed=true]{background:#205379;border-color:var(--accent)}.segment small{color:var(--accent);margin-left:6px}.records{max-height:640px;overflow:auto;margin-top:10px}.record{border-bottom:1px solid var(--line);padding:10px 0}.record strong{display:block}.message{min-height:1.5em;margin-top:10px}footer{margin-top:18px;color:var(--muted);font-size:.86rem}@media(max-width:780px){.columns{grid-template-columns:1fr}}
 
 .route-volume{height:7px;margin:7px 0 9px;border-radius:99px;background:#203e55;overflow:hidden}.route-volume span{display:block;height:100%;background:linear-gradient(90deg,#3f92bc,#85d6fa);border-radius:inherit}
-#route-report{display:none}
-@media print{
- @page{size:A4;margin:14mm}
- :root{color-scheme:light}body{background:white;color:#162b39;font:11pt/1.4 system-ui}main{width:auto;padding:0}main>*{display:none!important}
- #route-report{display:block!important}#route-report h1{margin:0 0 8px;font-size:23pt;border-bottom:3px solid #e5bc39;padding-bottom:8px}#route-report p{color:#344b59}#route-report table{width:100%;border-collapse:collapse;margin-top:14px}#route-report th,#route-report td{text-align:left;padding:6px 8px;border-bottom:1px solid #b9c6ce;vertical-align:top}#route-report thead{display:table-header-group}#route-report tr{break-inside:avoid}
-}
+
 
 @media screen{
 .back-link{display:inline-flex;color:var(--muted);text-decoration:none;margin-bottom:16px;font-size:.9rem}.back-link:hover{color:var(--accent);text-decoration:underline}
@@ -38,8 +33,10 @@ header{border:1px solid #304e64;border-radius:22px;padding:clamp(18px,4vw,32px);
 <section class="box"><div class="bar"><h2 id="detail-title">Ocorrências</h2><button type="button" id="show-all" hidden>Ver todas</button></div><p id="detail-count"></p><div id="records" class="records"></div><button type="button" id="more" hidden>Mostrar mais</button></section>
 </div>
 <footer>Fonte CSV do sistema de atendimentos · base compartilhada do Checklist DER</footer>
-<section id="route-report"></section>
+
 </main>
+<script src="../vendor/jspdf-4.2.1.umd.min.js"></script>
+<script src="../tv.js?v=41"></script>
 <script>
 const get=id=>document.getElementById(id);
 const sessionKey='checklist-cloud-session-v1';
@@ -169,20 +166,30 @@ function render(){
    return card;
  }));
 }
-function printRoutes(rows,roads,routeTotal){
- const report=get('route-report'), table=node('table',''), head=table.createTHead().insertRow();
- for(const label of ['Rodovia','Total','Trechos de 10 km e quantidade'])head.append(node('th',label));
- const body=table.createTBody();
- for(const [road,bins] of [...roads].sort((a,b)=>routeTotal(b[1])-routeTotal(a[1])||a[0].localeCompare(b[0],'pt-BR',{numeric:true}))){
-   const row=body.insertRow();
-   for(const value of [road,num.format(routeTotal(bins)),[...bins].sort((a,b)=>a[0]-b[0]).map(([km,count])=>km+'–'+(km+10)+' km ('+num.format(count)+')').join(' · ')])row.append(node('td',value));
- }
- const labels={from:'De',to:'Até',road:'Rodovia',city:'Município',kind:'Tipo',status:'Status',start:'Hora inicial',end:'Hora final'};
- const filters=Object.entries(labels).filter(([id])=>get(id).value).map(([id,label])=>label+' '+get(id).value);
- report.replaceChildren(node('strong','DER · Mapa de atendimentos'),node('h1','Atendimentos por rota'),
-   node('p',filters.length?filters.join(' · '):'Toda a exportação importada'),
-   node('p',num.format(rows.length)+' protocolos · '+num.format(roads.size)+' rodovias · '+num.format(rows.filter(e=>!e.road||e.km===null).length)+' sem trecho identificado'),table);
- window.print();
+async function printRoutes(rows,roads,routeTotal){
+ const button=get('route-pdf'),token=sessionToken();
+ button.disabled=true;
+ try{
+   const filters={from:'De',to:'Até',road:'Rodovia',city:'Município',kind:'Tipo',status:'Status',start:'Hora inicial',end:'Hora final'};
+   const filterRows=Object.entries(filters).filter(([id])=>get(id).value).map(([id,label])=>[label,get(id).value]);
+   const ordered=[...roads].sort((a,b)=>routeTotal(b[1])-routeTotal(a[1])||a[0].localeCompare(b[0],'pt-BR',{numeric:true}));
+   const unmapped=rows.filter(row=>!row.road||row.km===null).length;
+   const routeRows=ordered.map(([road,bins])=>[road,num.format(routeTotal(bins))]);
+   if(unmapped)routeRows.push(['Sem trecho identificado',num.format(unmapped)]);
+   const segments=ordered.flatMap(([road,bins])=>[...bins].sort((a,b)=>a[0]-b[0]).map(([km,count])=>[road,km+' a '+(km+10)+' km',num.format(count)]));
+   const response=await fetch('../logo-der.jpg');
+   if(!response.ok)throw Error('O logo do DER não carregou.');
+   const logo=new Uint8Array(await response.arrayBuffer());
+   if(!token||sessionToken()!==token)return;
+   const now=Date.now(), date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
+   const report={title:'Atendimentos por rota',summary:num.format(rows.length)+' protocolos · '+num.format(roads.size)+' rodovias · '+num.format(unmapped)+' sem trecho identificado',tables:[
+      {title:'Filtros aplicados',columns:['Filtro','Seleção'],widths:[42,138],rows:filterRows.length?filterRows:[['Período','Toda a base importada']]},
+      {title:'Atendimentos por rodovia',columns:['Rodovia','Protocolos'],widths:[130,50],rows:routeRows},
+      ...(segments.length?[{title:'Detalhamento por trecho',columns:['Rodovia','Trecho','Protocolos'],widths:[60,70,50],rows:segments}]:[])
+   ]};
+   panelTablePdf(window.jspdf.jsPDF,report,{logo,now,date:value=>date.format(value),source:'Sistema de atendimentos'}).save('DER-atendimentos-por-rota.pdf');
+ }catch(error){get('message').textContent='Não foi possível gerar o PDF. '+error.message;}
+ finally{button.disabled=!filtered().length;}
 }
 get('file').onchange=async event=>{
  const file=event.target.files[0];if(!file||busy)return;

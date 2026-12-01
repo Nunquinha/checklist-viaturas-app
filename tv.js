@@ -91,7 +91,7 @@ function demonstrationRecords(now) {
   ];
 }
 
-function derPdf(Pdf, {logo, now, demo, date}, title, summary) {
+function derPdf(Pdf, {logo, now, demo, date, source = 'Checklist Diário'}, title, summary) {
   const doc = new Pdf({format:'a4',unit:'mm',compress:true});
   const font = (size, bold=false, color='#26382e')=>{
     doc.setFont('helvetica',bold?'bold':'normal');
@@ -121,7 +121,7 @@ function derPdf(Pdf, {logo, now, demo, date}, title, summary) {
       doc.setDrawColor('#dfe5df');
       doc.line(15,283,195,283);
       font(8,false,'#52655a');
-      doc.text('Fonte: Checklist Diário',15,288);
+      doc.text('Fonte: '+source,15,288);
       doc.text(page+' / '+pages,195,288,{align:'right'});
     }
     return doc;
@@ -322,7 +322,7 @@ function panelTablePdf(Pdf, report, options) {
 
 if (typeof module!=='undefined') module.exports = {openNonconformities,nonconformityHistory,materialsToReplace,
   shiftMileage,missingDailyChecklists,demonstrationRecords,nonconformityPdf,mileagePdf,panelTablePdf};
-if (typeof document!=='undefined') startPanel();
+if (typeof document!=='undefined' && document.getElementById('sections')) startPanel();
 
 function startPanel() {
   const get = id => document.getElementById(id);
