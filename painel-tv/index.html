@@ -101,6 +101,7 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
         <label>Buscar viatura ou item<input id="search" type="search" placeholder="Ex.: ITG-173 ou Cones"></label>
         <label>Pendências<select id="filter"><option value="all">Todas</option><option value="critical">Somente críticas</option><option value="repeated">Somente recorrentes</option><option value="shortage">Com falta de material</option></select></label>
         <label>Base<select id="pending-base"><option value="">Todas as bases</option></select></label>
+        <label>Categoria<select id="pending-category"><option value="">Todas as categorias</option><option value="1">Apoio</option><option value="6">Boiadeiro</option><option value="7">Combate a incêndio</option><option value="2">Guincho leve</option><option value="4">Guincho pesado</option><option value="0">Inspeção</option></select></label>
         <button id="clear-filters" type="button">Limpar filtros</button>
       </div>
       <div class="table-head">
@@ -182,7 +183,7 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
 </main>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
 <script defer src="mileage-budget.js?v=v69"></script>
-<script defer src="tv.js?v=38"></script>
+<script defer src="tv.js?v=39"></script>
 <script defer src="xlsx.js?v=1"></script>
 <script defer src="panel-exports.js?v=4"></script>
 </body>

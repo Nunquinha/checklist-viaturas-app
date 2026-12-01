@@ -353,6 +353,7 @@ function startPanel() {
   const permitted = user => ['owner','manager'].includes(user?.role) || (kmView && user?.role==='engineer');
   const search = get('search'), filter = get('filter'), vehicleDialog = get('vehicle-dialog');
   const kmBase = get('km-base'), budgetBase=get('budget-base');
+  const pendingCategory = get('pending-category');
   const pendingBase = get('pending-base'), trendBase = get('trend-base');
   const attendanceBase = get('attendance-base');
   for (const select of [kmBase,pendingBase,trendBase,budgetBase,attendanceBase]) {
@@ -593,15 +594,25 @@ function startPanel() {
     get('budget-summary').textContent=all.filter(row=>row.budget).length+' metas configuradas · '+all.filter(row=>row.remaining!==null&&row.remaining<=0).length+' limites atingidos ou excedidos.';
   }
 
-  function renderRows() {
+  function filteredPending() {
     const query = normalize(search.value.trim());
-    const visible = pending.filter(item=>{
+    return pending.filter(item=>{
       if (pendingBase.value && firstPrefixDigit(item.prefix)!==pendingBase.value) return false;
+      const category = String(item.prefix).match(/-(\d)(\d)\d$/)?.[2];
+      if (pendingCategory?.value && category!==pendingCategory.value) return false;
       if (filter.value==='critical' && !item.critical) return false;
       if (filter.value==='repeated' && item.count<2) return false;
       if (filter.value==='shortage' && !shortage(item)) return false;
       return !query || [item.prefix,item.title,item.note].some(value=>normalize(value).includes(query));
     });
+  }
+
+  function renderRows() {
+    const visible = filteredPending();
+    const report = get('download-pdf');
+    report.disabled = visible.length===0;
+    report.textContent = search.value.trim() || filter.value!=='all' || pendingBase.value || pendingCategory?.value
+      ? 'Baixar PDF das viaturas filtradas' : 'Baixar PDF de todas as viaturas';
     const groups = new Map();
     for (const item of visible) {
       if (!groups.has(item.prefix)) groups.set(item.prefix,[]);
@@ -795,7 +806,7 @@ function startPanel() {
   }
 
   function render() {
-    get('download-pdf').disabled = pending.length===0;
+
     get('affected').textContent = new Set(pending.map(item=>item.prefix)).size;
     get('pending').textContent = pending.length;
     get('critical').textContent = pending.filter(item=>item.critical).length;
@@ -1070,9 +1081,9 @@ function startPanel() {
     }
   }
   get('download-pdf').onclick = () => {
-    const items = pending;
+    const items = filteredPending();
     return downloadReport(get('download-pdf'),get('pdf-error'),'nao-conformidades',
-      (Pdf,options)=>nonconformityPdf(Pdf,items,{...options,photos:materialPhotos}),()=>pending.length);
+      (Pdf,options)=>nonconformityPdf(Pdf,items,{...options,photos:materialPhotos}),()=>filteredPending().length);
   };
   get('download-km-pdf').onclick = () => {
     const data = mileagePeriod(get('km-period').value,Date.now());
@@ -1094,6 +1105,7 @@ function startPanel() {
   search.oninput = updateFilters;
   filter.onchange = updateFilters;
   pendingBase.onchange = updateFilters;
+  if (pendingCategory) pendingCategory.onchange = updateFilters;
   trendBase.onchange = renderOverview;
   attendanceBase.onchange = renderMissingChecklists;
   get('km-period').onchange = renderMileage;
@@ -1143,7 +1155,7 @@ function startPanel() {
       target.focus();
     };
   }
-  get('clear-filters').onclick = () => { search.value = ''; filter.value = 'all'; pendingBase.value = ''; updateFilters(); search.focus(); };
+  get('clear-filters').onclick = () => { search.value = ''; filter.value = 'all'; pendingBase.value = ''; if (pendingCategory) pendingCategory.value = ''; updateFilters(); search.focus(); };
   vehicleDialog.addEventListener('close',()=>{
     if (!get('dashboard').hidden) {
       renderRows();
