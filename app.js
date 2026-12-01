@@ -789,7 +789,7 @@ function historyView() {
     const solo=isSoloChecklist(record);
     const status=solo?'Checklist sozinho':record.mode==='deferred'?(done?'Checklist registrado depois':'Aguardando checklist'):record.mode==='absent'?'Pendente de ciência':'Concluído';
     const people=solo?'Operador: '+escape(record.operator):'Entrega: '+escape(record.outgoing)+'<br>Recebe: '+escape(record.incoming);
-    return '<details data-history-id="'+escape(record.id)+'"'+(openRecords.has(record.id)?' open':'')+'><summary>'+escape(record.prefix)+' · '+status+'<br><span class="muted">'+time(record.exchange)+'</span></summary><p>'+people+'</p>'+
+    return '<details data-history-id="'+escape(record.id)+'"'+(openRecords.has(record.id)?' open':'')+'><summary>'+escape(record.prefix)+' · '+status+'<br><span class="muted">'+time(record.inspected || record.exchange)+'</span></summary><p>'+people+'</p>'+
       (record.inspected?'<p>Conferência: '+time(record.inspected)+' · '+escape(record.km)+' km · '+escape(record.fuel)+'</p>':'')+
       (record.inspected && record.cloudSaved && window.checklistCloud?.canCorrectOdometer ?
         '<button type="button" data-odometer-record="'+index+'">Corrigir odômetro</button>' : '')+

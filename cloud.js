@@ -412,6 +412,19 @@
       if(suffix()!==syncSuffix || !active())throw Error('A conta mudou durante a sincronização.');
       return result;
     };
+    async function sendDailyRecords() {
+      for (const record of state.records.filter(record=>!record.cloudSaved)) {
+        const {cloudSaved,...body} = record;
+        const receipt = await rpcSync('saveRecord',{kind:'daily',record:body});
+        if (receipt?.id!==record.id) throw Error('A base ainda não confirmou este checklist. O envio será tentado novamente.');
+        if (dailyReceipt===record.id) showDailyReceipt(record,true);
+        if (!isVehicleSession()) await dailyHistory(syncSuffix,[{...record,cloudSaved:true}]);
+        if (suffix()!==syncSuffix || !active()) throw Error('A conta mudou durante a sincronização.');
+        const next = {...state,records:state.records.map(entry=>entry.id===record.id?{...entry,cloudSaved:true}:entry)};
+        write(next);
+        state = next;
+      }
+    }
     syncRequested = false;
     syncButton.disabled = logoutButton.disabled = true;
     updateStatus('Sincronizando com o Drive…');
@@ -419,6 +432,7 @@
     byId('review-km-conflicts').hidden=true;
     let again = false;
     try {
+      if (isVehicleSession()) await sendDailyRecords();
       await restoreDailyHistory(syncSuffix);
       const version = state.catalogLoaded?state.version:null;
       const {user,catalog:central,renewedSession,vehicleOdometer,odometerCorrections,appUpdateCommand} = await rpcSync('bootstrap',{
@@ -446,17 +460,7 @@
         }
       }
       if (Number.isSafeInteger(appUpdateCommand) && appUpdateCommand>requestedUpdate) requestedUpdate=appUpdateCommand;
-      for (const record of state.records.filter(record=>!record.cloudSaved)) {
-        const {cloudSaved,...body} = record;
-        const receipt = await rpcSync('saveRecord',{kind:'daily',record:body});
-        if (receipt?.id!==record.id) throw Error('A base ainda não confirmou este checklist. O envio será tentado novamente.');
-        if (dailyReceipt===record.id) showDailyReceipt(record,true);
-        if (!isVehicleSession()) await dailyHistory(syncSuffix,[{...record,cloudSaved:true}]);
-        if (suffix()!==syncSuffix || !active()) return;
-        const next = {...state,records:state.records.map(entry=>entry.id===record.id?{...entry,cloudSaved:true}:entry)};
-        write(next);
-        state = next;
-      }
+      if (!isVehicleSession()) await sendDailyRecords();
       const local = state;
       if (local.dirty) {
         let draft={version:local.version,...ChecklistCatalogSync.snapshot(local)};
@@ -610,7 +614,7 @@
         showOfflineStatus();
       } else {
         updateStatus('Sincronização pendente','offline');
-        if ((failure.message.startsWith('Conexão indisponível') || failure.message.startsWith('A base está recebendo'))) {
+        if ((failure.message.startsWith('Conexão indisponível') || failure.message.startsWith('A base está recebendo') || failure.message.startsWith('A base ainda não confirmou'))) {
           retryTimer = setTimeout(schedule,retryDelay);
           retryDelay = Math.min(retryDelay*2,60000);
         }
