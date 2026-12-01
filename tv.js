@@ -31,6 +31,14 @@ const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{Diac
 const shortage = item => Number.isFinite(item.expected) && Number.isFinite(item.found) && item.found<item.expected
   ? item.expected-item.found : 0;
 
+function currentChecklistItem(catalog, item, prefix) {
+  if (!catalog || item.id==='daily-vehicle-condition' || item.id==='daily-vehicle-cleanliness') return true;
+  const scopes=['all','s:'+prefix[5],'v:'+prefix];
+  const eligible=entry=>entry.active && (entry.scopes || [entry.scope]).some(scope=>scopes.includes(scope));
+  if (item.id) return catalog.has(item.id) && eligible(catalog.get(item.id));
+  return [...catalog.values()].some(entry=>eligible(entry) && normalize(entry.title).trim()===normalize(item.title).trim());
+}
+
 function materialsToReplace(pending) {
   const materials = new Map();
   for (const item of pending) {
@@ -347,7 +355,7 @@ function startPanel() {
   const pageSize = 12;
   let sessionToken, accessScope, checkpoint, refreshing = false, syncedAt = null;
   let budgetVehicles=[],budgetVersion=null,budgetAllowed=false;
-  let materialPhotos=new Map();
+  let materialPhotos=new Map(), currentCatalog=null;
   let records = new Map(), latest = new Map(), pending = [], resolved = [], page = 0;
   const reports = {};
   const requestForm = get('request-code'), verifyForm = get('verify-code');
@@ -389,6 +397,7 @@ function startPanel() {
     records = new Map();
     budgetVehicles=[];budgetVersion=null;budgetAllowed=false;
     materialPhotos.clear();
+    currentCatalog=null;
     const photoDialog=get('material-photo-dialog');
     if (photoDialog.open) photoDialog.close();
     get('material-photo-full').removeAttribute('src');
@@ -743,12 +752,13 @@ function startPanel() {
     if (!record) return;
     const failed = item => ['Não Conforme','Problema'].includes(item.value);
     get('vehicle-title').textContent = prefix;
-    const failures = record.results.filter(failed).length;
-    get('vehicle-summary').textContent = date.format(record.at)+' · '+record.results.length+' itens conferidos · '+
+    const results = record.results.filter(item=>currentChecklistItem(currentCatalog,item,prefix));
+    const failures = results.filter(failed).length;
+    get('vehicle-summary').textContent = date.format(record.at)+' · '+results.length+' itens conferidos · '+
       failures+' '+(failures===1?'não conformidade':'não conformidades')+
       (String(record.km ?? '').trim() && Number.isSafeInteger(Number(record.km)) ? ' · Odômetro '+number.format(Number(record.km))+' km' : '');
     const rows = document.createDocumentFragment();
-    for (const item of [...record.results].sort((a,b)=>Number(failed(b))-Number(failed(a)))) {
+    for (const item of results.sort((a,b)=>Number(failed(b))-Number(failed(a)))) {
       const entry = rows.appendChild(document.createElement('li'));
       addText(entry,'strong',item.title || 'Item sem nome');
       const value = failed(item)?'Não conforme':item.value==='OK'?'Conforme':item.value;
@@ -834,7 +844,10 @@ function startPanel() {
   }
 
   function loadRecords(nextRecords) {
-    ({pending,resolved} = nonconformityHistory(nextRecords.values()));
+    const history=nonconformityHistory(nextRecords.values());
+    const applicable=item=>currentChecklistItem(currentCatalog,item,item.prefix);
+    pending=history.pending.filter(applicable);
+    resolved=history.resolved.filter(applicable);
     latest = new Map();
     for (const record of nextRecords.values()) {
       const prior = latest.get(record.prefix);
@@ -937,6 +950,7 @@ function startPanel() {
       budgetAllowed=permitted(user);
       switchView.hidden=kmView && user.role==='engineer';
       if (bootstrap.catalog && !kmView) {
+        currentCatalog=new Map((bootstrap.catalog.items||[]).map(item=>[item.id,item]));
         materialPhotos=new Map((bootstrap.catalog.items||[]).filter(item=>
           typeof item.photo==='string' && /^data:image\/(jpeg|png|webp);base64,/i.test(item.photo))
           .map(item=>[item.id,item.photo]));
