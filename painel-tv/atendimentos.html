@@ -3,6 +3,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Painel DER">
 <meta name="theme-color" content="#10283b">
+<meta name="checklist-endpoint" content="https://script.google.com/macros/s/AKfycbyZqFLXii8qI7q8tE1xBdm_AdPsVGboEwwFUxyZFiHYQZz5e4zOGKSEz1IoDH3FFrN_1A/exec">
 <title>Mapa de atendimentos · Checklist DER</title>
 <style>
 :root{color-scheme:dark;--bg:#081826;--panel:#10283b;--line:#2a465a;--ink:#eef6ff;--muted:#b5c9d9;--accent:#7dd3fc}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#17384e,transparent 65%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{width:min(1440px,100%);margin:auto;padding:clamp(16px,4vw,48px)}header,.bar,.road-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{color:#f6dc55;font-weight:750}h1{font-size:clamp(1.9rem,5vw,3.35rem);letter-spacing:-.045em;margin:.15em 0}h2{font-size:1.2rem;margin:0}h3{font-size:1rem}.muted,p{color:var(--muted)}p{margin:.3rem 0}.box,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:22px 0}.stat strong{display:block;font-size:2rem;color:var(--ink)}.stat:first-child{border-top:3px solid var(--accent)}button,input,select,.upload{font:inherit;color:var(--ink);background:#0c2132;border:1px solid #406079;border-radius:8px;padding:8px 10px;min-height:42px}button,.upload{cursor:pointer}button:hover,.upload:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible,.upload:focus-within{outline:2px solid var(--accent);outline-offset:3px}.upload{display:inline-flex;align-items:center;background:#164462;font-weight:650}.upload input{position:absolute;width:1px;height:1px;opacity:0}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}.filters label{display:grid;gap:4px;color:var(--muted);font-size:.86rem}.filters :is(input,select){width:100%}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}.road{padding:15px 0;border-bottom:1px solid var(--line)}.road-head b{color:var(--accent)}.segments{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 0;padding-top:10px;border-top:2px solid #39617c}.segment[aria-pressed=true]{background:#205379;border-color:var(--accent)}.segment small{color:var(--accent);margin-left:6px}.records{max-height:640px;overflow:auto;margin-top:10px}.record{border-bottom:1px solid var(--line);padding:10px 0}.record strong{display:block}.message{min-height:1.5em;margin-top:10px}footer{margin-top:18px;color:var(--muted);font-size:.86rem}@media(max-width:780px){.columns{grid-template-columns:1fr}}
@@ -20,9 +21,9 @@
 header{border:1px solid #304e64;border-radius:22px;padding:clamp(18px,4vw,32px);background:linear-gradient(115deg,#172e42,#102b40);box-shadow:0 8px 30px #020a1540}.brand{display:flex;align-items:center;gap:10px}.brand img{width:40px;height:40px;object-fit:contain;background:#fff;border-radius:8px;padding:3px}.upload{background:#8ad8f4;color:#072336;border-color:transparent}.upload:hover{background:#b6eaff}.message:empty{display:none}
 .stats{gap:14px}.stat{border-radius:15px;padding:16px 20px}.stat strong{font-variant-numeric:tabular-nums;letter-spacing:-.04em}.box{border-radius:17px}.road{padding:12px;margin-top:12px;border:1px solid var(--line);background:#0c2233;border-radius:12px}.road-head b{font-size:1.1rem}.road-head small{background:#18374e;border-radius:99px;padding:3px 9px}.segments{margin-top:0;border:0;padding-top:3px}.segment{font-size:.86rem;min-height:38px}.record{padding:12px 4px}.record small{color:var(--muted)}
 }
-</style>
+[hidden]{display:none!important}</style>
 <main>
-<a href="./" class="back-link">← Voltar ao painel</a><header><div><div class="brand"><img src="../logo-der.jpg" alt="DER">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><div class="bar"><button id="route-pdf" type="button" disabled>Gerar PDF por rota</button><label class="upload">Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></div></header>
+<a href="./" class="back-link">← Voltar ao painel</a><header><div><div class="brand"><img src="../logo-der.jpg" alt="DER">Checklist DER</div><h1>Mapa de atendimentos</h1><p>Ocorrências por rodovia, trecho e período</p></div><div class="bar"><button id="route-pdf" type="button" disabled>Gerar PDF por rota</button><button id="refresh-data" type="button">Atualizar</button><label class="upload" id="import-control" hidden>Importar CSV<input id="file" type="file" accept=".csv,text/csv"></label></div></header>
 <p class="message" id="message" role="status"></p>
 <div class="stats" id="stats"></div>
 <section class="box"><div class="bar"><h2>Filtros</h2><button id="clear" type="button">Limpar filtros</button></div>
@@ -36,12 +37,43 @@ header{border:1px solid #304e64;border-radius:22px;padding:clamp(18px,4vw,32px);
 <section class="box"><h2>Mapa linear por rodovia</h2><p>Trechos de 10 km, em ordem crescente. Selecione um trecho para ver seus protocolos.</p><div id="map"></div></section>
 <section class="box"><div class="bar"><h2 id="detail-title">Ocorrências</h2><button type="button" id="show-all" hidden>Ver todas</button></div><p id="detail-count"></p><div id="records" class="records"></div><button type="button" id="more" hidden>Mostrar mais</button></section>
 </div>
-<footer>Fonte CSV do sistema de atendimentos · dados armazenados neste navegador</footer>
+<footer>Fonte CSV do sistema de atendimentos · base compartilhada do Checklist DER</footer>
 <section id="route-report"></section>
 </main>
 <script>
 const get=id=>document.getElementById(id);
-const storageKey='der-atendimentos-mapa-v1';
+const sessionKey='checklist-cloud-session-v1';
+const endpoint=document.querySelector('meta[name="checklist-endpoint"]').content;
+let busy=false, activeToken=null;
+function sessionToken(){
+ try{
+  const session=JSON.parse(localStorage.getItem(sessionKey));
+  if(session?.expires>Date.now() && ['owner','manager'].includes(session.user?.role))return session.token;
+ }catch{}
+ return null;
+}
+async function rpc(action,body,token){
+ const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+   credentials:'omit',cache:'no-store',body:JSON.stringify({action,body,token}),signal:AbortSignal.timeout(40000)});
+ if(!response.ok)throw Error('Não foi possível consultar a base.');
+ const result=await response.json();
+ if(!result.ok)throw Error(result.error||'A base não confirmou a operação.');
+ return result.data;
+}
+async function refreshAttendance(message){
+ const token=sessionToken();
+ if(activeToken!==token){entries.clear();selected=null;options();render();activeToken=token;}
+ get('import-control').hidden=true;
+ if(!token){get('message').textContent='Entre no Painel DER com um perfil de Administração ou Gestão para consultar a base.';return;}
+ get('message').textContent='Consultando a base compartilhada…';
+ try{
+  const data=await rpc('listAttendance',{},token);
+  if(sessionToken()!==token)return;
+  entries=new Map(data.rows.map(row=>[row.id,row]));options();render();
+  get('import-control').hidden=false;
+  get('message').textContent=message||(data.updatedAt?'Base atualizada em '+new Date(data.updatedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Base vazia. Importe o CSV para disponibilizar os atendimentos.');
+ }catch(error){if(sessionToken()===token)get('message').textContent=error.message;}
+}
 const num=new Intl.NumberFormat('pt-BR');
 let entries=new Map(), selected=null, limit=40;
 function readCSV(text){
@@ -153,28 +185,27 @@ function printRoutes(rows,roads,routeTotal){
  window.print();
 }
 get('file').onchange=async event=>{
- const file=event.target.files[0];if(!file)return;
+ const file=event.target.files[0];if(!file||busy)return;
+ busy=true;get('file').disabled=get('refresh-data').disabled=true;
  try{
    const bytes=await file.arrayBuffer();
    let content;
    try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{content=new TextDecoder('windows-1252').decode(bytes);}
    const {records,ignored}=parse(content);
-   const next=new Map(entries);let added=0,updated=0;
-   for(const row of records){
-     if(!next.has(row.id))added++;
-     else if(JSON.stringify(next.get(row.id))!==JSON.stringify(row))updated++;
-     next.set(row.id,row);
-   }
-   localStorage.setItem(storageKey,JSON.stringify([...next]));
-   entries=next;selected=null;limit=40;options();render();
-   get('message').textContent=num.format(added)+' novos · '+num.format(updated)+' atualizados · '+num.format(records.length-added-updated)+' já importados'+(ignored?' · '+ignored+' linhas sem protocolo ou data':'');
+   const token=sessionToken();
+   if(!token)throw Error('Entre no Painel DER antes de importar.');
+   const unique=[...new Map(records.map(row=>[row.id,row])).values()];
+   if(!unique.length)throw Error('Nenhum protocolo válido no arquivo.');
+   const {added,updated}=await rpc('importAttendance',{rows:unique},token);
+   if(sessionToken()===token)await refreshAttendance(num.format(added)+' novos · '+num.format(updated)+' atualizados · '+num.format(unique.length-added-updated)+' já existentes'+(ignored?' · '+ignored+' linhas sem protocolo ou data':''));
  }catch(error){get('message').textContent='Falha ao importar. '+error.message;}
- finally{event.target.value='';}
+ finally{event.target.value='';busy=false;get('file').disabled=get('refresh-data').disabled=false;}
 };
 get('filters').oninput=()=>{selected=null;limit=40;render();};
 get('clear').onclick=()=>{for(const control of get('filters').querySelectorAll('input,select'))control.value='';selected=null;limit=40;render();};
 get('show-all').onclick=()=>{selected=null;limit=40;render();};
 get('more').onclick=()=>{limit+=40;render();};
-try{entries=new Map(JSON.parse(localStorage.getItem(storageKey)||'[]'));}catch{get('message').textContent='Importe o CSV para iniciar uma sessão neste navegador.';}
-options();render();
+get('refresh-data').onclick=()=>{if(!busy)void refreshAttendance();};
+window.addEventListener('storage',event=>{if(event.key===sessionKey||event.key===null)void refreshAttendance();});
+options();render();void refreshAttendance();
 </script></html>
