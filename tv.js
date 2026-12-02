@@ -407,6 +407,8 @@ function startPanel() {
     for (const key of ['materials','resolved','overview','attendance']) delete reports[key];
     checkpoint = null;
     historyPartial = false;
+    attendanceSnapshot = null;
+    attendanceRefreshFailed = false;
     mileageProgress('');
     syncedAt = null;
     page = 0;
@@ -772,7 +774,7 @@ function startPanel() {
     if (!vehicleDialog.open) vehicleDialog.showModal();
   }
 
-  let historyPartial = false, attendanceVerified = false;
+  let historyPartial = false, attendanceSnapshot = null, attendanceRefreshFailed = false;
   function renderMissingChecklists() {
     if (kmView || get('attendance').hidden) return;
     const target=get('attendance-rows'), table=get('attendance-table'), summary=get('attendance-summary');
@@ -785,13 +787,14 @@ function startPanel() {
       summary.textContent='Aguarde a leitura do histórico para identificar as viaturas sem checklist.';
       return;
     }
-    const now=Date.now(), cities=new Map(bases);
-    if (!demo && !attendanceVerified) {
+    const now=attendanceSnapshot?.at ?? Date.now(), cities=new Map(bases);
+    if (!demo && !attendanceSnapshot) {
       table.hidden=true;
       summary.textContent=refreshing?'Conferindo os checklists na base…':'Não foi possível confirmar a lista. Use Atualizar agora para consultar a base.';
       return;
     }
-    const missing=missingDailyChecklists(budgetVehicles,records.values(),now,attendanceBase.value);
+    const missing=demo ? missingDailyChecklists(budgetVehicles,records.values(),now,attendanceBase.value) :
+      attendanceSnapshot.rows.filter(({prefix})=>!attendanceBase.value||firstPrefixDigit(prefix)===attendanceBase.value);
     const rows=document.createDocumentFragment(), reportRows=[];
     for (const {prefix,record} of missing) {
       const row=rows.appendChild(document.createElement('tr'));
@@ -812,13 +815,16 @@ function startPanel() {
     table.hidden=!missing.length;
     if (reportRows.length) {
       reports.attendance={title:'Viaturas sem checklist diário',
-        summary:'Base: '+(cities.get(attendanceBase.value)||'Todas')+' · '+reportRows.length+' na lista · Prazo: 12 h',
+        summary:'Base: '+(cities.get(attendanceBase.value)||'Todas')+' · '+reportRows.length+' na lista · Prazo: 12 h · Consulta: '+date.format(now),
         tables:[{title:'Registros sincronizados',columns:['Viatura','Base','Última conferência','Tempo','Recebeu na última troca'],
           widths:[23,32,42,23,60],rows:reportRows}]};
       download.disabled=false;
     }
     summary.textContent=missing.length===1?'1 viatura na lista':missing.length?
       number.format(missing.length)+' viaturas na lista':'Nenhuma viatura sem checklist para esta base.';
+    if (!demo && (refreshing || attendanceRefreshFailed)) {
+      summary.textContent += ' · Consulta de '+clock.format(now)+(refreshing?' · Atualizando…':' · Atualização indisponível');
+    }
   }
 
   function render() {
@@ -931,7 +937,7 @@ function startPanel() {
       return;
     }
     refreshing = true;
-    attendanceVerified = false;
+    attendanceRefreshFailed = false;
     renderMissingChecklists();
     get('refresh-now').disabled = true;
     let step='acesso e catálogo';
@@ -1012,10 +1018,11 @@ function startPanel() {
       if (mileageScope) cacheMileage(mileageScope);
       historyPartial = false;
       mileageProgress('');
-      attendanceVerified = true;
+      attendanceSnapshot = {at:syncedAt,rows:missingDailyChecklists(budgetVehicles,records.values(),syncedAt)};
       status('Atualizado às '+clock.format(syncedAt)+' · atualização automática a cada 60 s');
       render();
     } catch (error) {
+      attendanceRefreshFailed = true;
       console.warn('Painel DER · etapa '+step,error);
       if (/acesso|sessão|token|entre novamente/i.test(error.message)) {
         status('Sessão indisponível',true);
