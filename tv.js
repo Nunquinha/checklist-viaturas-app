@@ -359,7 +359,7 @@ function startPanel() {
   let records = new Map(), latest = new Map(), pending = [], resolved = [], page = 0;
   const reports = {};
   const requestForm = get('request-code'), verifyForm = get('verify-code');
-  const permitted = user => ['owner','manager'].includes(user?.role) || (kmView && user?.role==='engineer');
+  const permitted = user => ['owner','manager','engineer'].includes(user?.role);
   const search = get('search'), filter = get('filter'), vehicleDialog = get('vehicle-dialog');
   const kmBase = get('km-base'), budgetBase=get('budget-base');
   const pendingCategory = get('pending-category');
@@ -952,7 +952,7 @@ function startPanel() {
       const user=bootstrap.user;
       if (!permitted(user)) {
         status('Painel com acesso restrito');
-        hideData(kmView?'Entre com uma conta de Administração, Gestão ou Engenharia.':'Painel exclusivo da Administração e Gestão.','login');
+        hideData('Entre com uma conta de Administração, Gestão ou Engenharia.','login');
         return;
       }
       const scope = JSON.stringify([user.role,user.prefix]);
@@ -961,7 +961,7 @@ function startPanel() {
         accessScope = scope;
       }
       budgetAllowed=permitted(user);
-      switchView.hidden=kmView && user.role==='engineer';
+      switchView.hidden=!kmView;
       if (bootstrap.catalog && !kmView) {
         currentCatalog=new Map((bootstrap.catalog.items||[]).map(item=>[item.id,item]));
         materialPhotos=new Map((bootstrap.catalog.items||[]).filter(item=>
