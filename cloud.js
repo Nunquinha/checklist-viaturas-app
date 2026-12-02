@@ -201,15 +201,18 @@
   }
 
   function showDailyReceipt(record, received) {
-    const title = received ? 'Checklist recebido pela base' : 'Checklist salvo neste celular';
+    const title = received ? 'Checklist enviado' : 'Checklist salvo no celular';
+    const detail = received
+      ? 'A base recebeu o checklist. Pode seguir o turno.'
+      : 'O envio está pendente. O app tenta de novo sozinho quando houver internet. Não precisa refazer.';
     const protocol = record.prefix+' · '+time(record.inspected)+' · Protocolo '+record.id;
-    const detail = received ? protocol : protocol+' · Aguardando envio. Mantenha o app aberto quando tiver sinal.';
     const dialog = byId('checklist-notice-dialog');
-    if (!received || (dialog.open && dialog.dataset.dailyReceipt===record.id)) {
-      showChecklistNotice(title,detail);
+    const ownsDialog = dialog.open && dialog.dataset.dailyReceipt===record.id;
+    if (!received || ownsDialog || !updateWouldInterruptWork()) {
+      showChecklistNotice(title,detail,protocol);
       dialog.dataset.dailyReceipt = record.id;
     }
-    byId('daily-receipt-status').textContent = title+' · '+detail;
+    byId('daily-receipt-status').textContent = received ? 'Checklist recebido pela base' : 'Checklist salvo no celular · aguardando envio';
   }
 
   function recordSaved(label, record) {
@@ -427,12 +430,13 @@
           dailyUploadFailure ??= failure;
           continue;
         }
-        if (dailyReceipt===record.id) showDailyReceipt(record,true);
+
         if (!isVehicleSession()) await dailyHistory(syncSuffix,[{...record,cloudSaved:true}]);
         if (suffix()!==syncSuffix || !active()) throw Error('A conta mudou durante a sincronização.');
         const next = {...state,records:state.records.map(entry=>entry.id===record.id?{...entry,cloudSaved:true}:entry)};
         write(next);
         state = next;
+        if (dailyReceipt===record.id) showDailyReceipt(record,true);
       }
     }
     syncRequested = false;
@@ -636,7 +640,9 @@
         requestForm.hidden = false;
         changeSession(null);
       }
-      error(failure.message);
+      const queuedDaily = isVehicleSession() && state.records.some(record=>!record.cloudSaved);
+      const retryable = /^(Conexão indisponível|A base ainda não confirmou|A base está recebendo)/.test(failure.message);
+      if (!queuedDaily || !retryable) error(failure.message);
     } finally {
       syncing = false;
       syncButton.disabled = logoutButton.disabled = false;

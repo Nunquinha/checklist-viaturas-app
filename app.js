@@ -507,11 +507,14 @@ const isSoloChecklist = record => record.solo===true;
 let handoverStarted=null;
 const dailyDraftLifetime=60*60*1000, dailyDraftWarning=10*60*1000;
 let dailyDraftTimer, dailyDraftWarnedAt;
-function showChecklistNotice(title,message) {
+function showChecklistNotice(title,message,detail='') {
   const dialog=byId('checklist-notice-dialog');
   delete dialog.dataset.dailyReceipt;
   byId('checklist-notice-title').textContent=title;
   byId('checklist-notice-message').textContent=message;
+  const metadata=byId('checklist-notice-detail');
+  metadata.textContent=detail;
+  metadata.hidden=!detail;
   if (!dialog.open) dialog.showModal();
 }
 function expireDailyDraft(key,startedAt) {
