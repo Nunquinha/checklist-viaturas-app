@@ -772,7 +772,7 @@ function startPanel() {
     if (!vehicleDialog.open) vehicleDialog.showModal();
   }
 
-  let historyPartial = false;
+  let historyPartial = false, attendanceVerified = false;
   function renderMissingChecklists() {
     if (kmView || get('attendance').hidden) return;
     const target=get('attendance-rows'), table=get('attendance-table'), summary=get('attendance-summary');
@@ -786,6 +786,11 @@ function startPanel() {
       return;
     }
     const now=Date.now(), cities=new Map(bases);
+    if (!demo && !attendanceVerified) {
+      table.hidden=true;
+      summary.textContent=refreshing?'Conferindo os checklists na base…':'Não foi possível confirmar a lista. Use Atualizar agora para consultar a base.';
+      return;
+    }
     const missing=missingDailyChecklists(budgetVehicles,records.values(),now,attendanceBase.value);
     const rows=document.createDocumentFragment(), reportRows=[];
     for (const {prefix,record} of missing) {
@@ -926,6 +931,8 @@ function startPanel() {
       return;
     }
     refreshing = true;
+    attendanceVerified = false;
+    renderMissingChecklists();
     get('refresh-now').disabled = true;
     let step='acesso e catálogo';
     try {
@@ -1005,6 +1012,7 @@ function startPanel() {
       if (mileageScope) cacheMileage(mileageScope);
       historyPartial = false;
       mileageProgress('');
+      attendanceVerified = true;
       status('Atualizado às '+clock.format(syncedAt)+' · atualização automática a cada 60 s');
       render();
     } catch (error) {
@@ -1021,6 +1029,7 @@ function startPanel() {
     } finally {
       refreshing = false;
       get('refresh-now').disabled = false;
+      renderMissingChecklists();
     }
   }
 
