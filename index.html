@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#202e25">
 <link rel="manifest" href="manifest.webmanifest">
 <title>DER · Checklist de viaturas</title>
-<link rel="stylesheet" href="app.css?v=v91">
+<link rel="stylesheet" href="app.css?v=v92">
 <div class="shell" id="shell">
 <aside class="sidebar" id="sidebar">
 <button class="menu-toggle" type="button" id="close-menu">Fechar menu</button>
@@ -44,7 +44,7 @@
 <form id="verify-code" hidden><label>Código de 6 dígitos<input name="code" required minlength="6" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code"></label><button class="primary">Entrar</button><button type="button" id="change-email">Trocar e-mail</button></form>
 </article>
 <div id="fleet-update-banner" class="account-strip" hidden><p id="fleet-update-message" role="status"></p><button type="button" id="fleet-update-apply">Atualizar agora</button></div>
-<div id="cloud-account" class="account-strip" hidden><div class="account-info"><strong id="cloud-identity"></strong><p id="cloud-status" role="status"></p><p id="cloud-queue" class="pending-queue" role="status" hidden></p><p id="daily-receipt-status" class="muted" role="status" style="overflow-wrap:anywhere"></p></div><div class="account-actions"><button type="button" id="export-pending-catalog" hidden>Backup dos cadastros</button><button type="button" id="review-km-conflicts" hidden>Revisar km pendentes</button><button type="button" id="sync-cloud">Sincronizar</button><button type="button" id="cloud-logout">Sair</button></div></div>
+<div id="cloud-account" class="account-strip" hidden><div class="account-info"><strong id="cloud-identity"></strong><p id="cloud-status" role="status"></p><p id="cloud-queue" class="pending-queue" role="status" hidden></p><p id="daily-receipt-status" class="muted" role="status" style="overflow-wrap:anywhere"></p></div><div class="account-actions"><button type="button" id="export-pending-catalog" hidden>Backup dos cadastros</button><button type="button" id="review-km-conflicts" hidden>Revisar km pendentes</button><button type="button" id="sync-cloud">Sincronizar</button><button type="button" id="cloud-logout" hidden>Sair</button></div></div>
 <p id="cloud-error" class="warning" role="alert" hidden></p>
 </div>
 <div id="notice" role="status"></div>
@@ -147,23 +147,23 @@
 <div class="actions"><button type="button" id="signature-cancel">Cancelar</button><button type="button" id="signature-clear">Limpar</button><button type="button" class="primary" id="signature-confirm" disabled>Confirmar</button></div>
 </dialog>
 <dialog id="install-dialog" aria-labelledby="install-title"><h2 id="install-title">Instalar Checklist DER</h2><p id="install-instructions"></p><form method="dialog"><button>Fechar</button></form></dialog>
-<script src="mileage-budget.js?v=v91"></script>
-<script src="fleet-export.js?v=v91"></script>
-<script src="app.js?v=v91"></script>
-<script src="quinzenal.js?v=v91"></script>
-<script src="relatorios.js?v=v91"></script>
-<script src="xlsx.js?v=v91"></script>
-<script src="ocorrencias.js?v=v91"></script>
-<script src="catalog-sync.js?v=v91"></script>
-<script src="cloud.js?v=v91"></script>
-<script src="instalar.js?v=v91"></script>
-<script src="register-sw.js?v=v91"></script>
-<script src="catalog-import.js?v=v91"></script>
+<script src="mileage-budget.js?v=v92"></script>
+<script src="fleet-export.js?v=v92"></script>
+<script src="app.js?v=v92"></script>
+<script src="quinzenal.js?v=v92"></script>
+<script src="relatorios.js?v=v92"></script>
+<script src="xlsx.js?v=v92"></script>
+<script src="ocorrencias.js?v=v92"></script>
+<script src="catalog-sync.js?v=v92"></script>
+<script src="cloud.js?v=v92"></script>
+<script src="instalar.js?v=v92"></script>
+<script src="register-sw.js?v=v92"></script>
+<script src="catalog-import.js?v=v92"></script>
 </html>
 
-<script src="operators-import.js?v=v91"></script>
+<script src="operators-import.js?v=v92"></script>
 
 <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
-<script src="operators-export.js?v=v91"></script>
+<script src="operators-export.js?v=v92"></script>
 
-<script src="mileage-ui.js?v=v91"></script>
+<script src="mileage-ui.js?v=v92"></script>

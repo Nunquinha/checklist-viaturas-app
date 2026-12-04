@@ -299,6 +299,7 @@
     dailyReceipt = null;
     byId('daily-receipt-status').textContent = '';
     session = next;
+    logoutButton.hidden = isVehicleSession();
     byId('export-pending-catalog').hidden = !active() || !canEditCatalog();
     requestedUpdate=0;
     updateBanner.hidden=true;
