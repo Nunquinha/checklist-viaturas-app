@@ -150,7 +150,8 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
       <p class="empty muted" id="km-note"></p>
       </section>
     <section id="operator-mileage" class="panel mileage" role="tabpanel" aria-labelledby="tab-operator-mileage" hidden>
-      <div class="table-head"><h2>km rodados por operador</h2></div>
+      <div class="table-head"><h2>km rodados por operador</h2><button id="download-operator-km-pdf" type="button" disabled>Baixar PDF</button></div>
+      <p id="operator-km-pdf-error" class="empty stale" role="alert" hidden></p>
       <div class="filters">
         <label>Período<select id="operator-km-period"><option value="month" selected>Mês atual</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="0">Todo o histórico</option></select></label>
         <label>Base<select id="operator-km-base"><option value="">Todas as bases</option></select></label>
@@ -197,7 +198,7 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
 </main>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
 <script defer src="mileage-budget.js?v=v69"></script>
-<script defer src="tv.js?v=48"></script>
+<script defer src="tv.js?v=49"></script>
 <script defer src="xlsx.js?v=1"></script>
 <script defer src="panel-exports.js?v=4"></script>
 </body>

@@ -426,7 +426,7 @@ function startPanel() {
     latest = new Map();
     pending = [];
     resolved = [];
-    for (const key of ['materials','resolved','overview','attendance']) delete reports[key];
+    for (const key of ['materials','resolved','overview','attendance','operator-km']) delete reports[key];
     checkpoint = null;
     historyPartial = false;
     attendanceSnapshot = null;
@@ -575,7 +575,7 @@ function startPanel() {
 
   function renderOperatorMileage() {
     if (get('operator-mileage').hidden) return;
-    const since=mileageStart(get('operator-km-period').value,Date.now());
+    const now=Date.now(), since=mileageStart(get('operator-km-period').value,now);
     const operatorRows=get('km-operator-rows'), operatorNote=get('km-operator-note');
     const byOperator=operatorMileage(records.values(),since,operatorBase.value);
     const operatorFragment=document.createDocumentFragment();
@@ -586,6 +586,18 @@ function startPanel() {
       addText(row.insertCell(),'span',number.format(entry.shifts));
     }
     operatorRows.replaceChildren(operatorFragment);
+    const calendar = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeZone:zone});
+    const baseLabel = bases.find(([code])=>code===operatorBase.value)?.[1] || 'Todas as bases';
+    const reportRows=byOperator.map(entry=>[entry.name,number.format(entry.km)+' km',number.format(entry.shifts)]);
+    const totalKm=byOperator.reduce((sum,entry)=>sum+entry.km,0);
+    const totalShifts=byOperator.reduce((sum,entry)=>sum+entry.shifts,0);
+    reports['operator-km']=reportRows.length && !historyPartial ? {
+      title:'Quilometragem por operador',
+      summary:baseLabel+' · '+(since?calendar.format(since)+' a '+calendar.format(now):'Todo o histórico até '+calendar.format(now)),
+      tables:[{title:'Turnos apurados por operador',columns:['Operador','km rodados','Turnos'],widths:[105,45,30],
+        rows:[...reportRows,['Total do período',number.format(totalKm)+' km',number.format(totalShifts)]]}]
+    } : null;
+    get('download-operator-km-pdf').disabled=!reports['operator-km'];
     operatorNote.textContent=byOperator.length?'':'Nenhum turno com as duas trocas confirmadas no recorte.';
   }
 
@@ -1156,7 +1168,7 @@ function startPanel() {
     return downloadReport(get('download-km-pdf'),get('km-pdf-error'),'quilometragem-da-frota',
       (Pdf,options)=>mileagePdf(Pdf,data,{...options,base}),()=>mileagePeriod(get('km-period').value,Date.now()).totals.length);
   };
-  for (const [key,filename] of [['materials','reposicao'],['resolved','resolucoes'],['overview','visao-por-base'],['attendance','viaturas-sem-checklist']]) {
+  for (const [key,filename] of [['materials','reposicao'],['resolved','resolucoes'],['overview','visao-por-base'],['attendance','viaturas-sem-checklist'],['operator-km','quilometragem-por-operador']]) {
     const button = get('download-'+key+'-pdf'), error = get(key+'-pdf-error');
     button.onclick = () => {
       const report = reports[key];
