@@ -95,6 +95,7 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
       <button type="button" role="tab" id="tab-materials" aria-controls="materials" aria-selected="false" tabindex="-1">Reposição</button>
       <button type="button" role="tab" id="tab-resolved" aria-controls="resolved" aria-selected="false" tabindex="-1">Resoluções</button>
       <button type="button" role="tab" id="tab-mileage" aria-controls="mileage" aria-selected="false" tabindex="-1">Quilometragem</button>
+      <button type="button" role="tab" id="tab-operator-mileage" aria-controls="operator-mileage" aria-selected="false" tabindex="-1">km por operador</button>
       <button type="button" role="tab" id="tab-km-balance" aria-controls="km-balance" aria-selected="false" tabindex="-1">km disponível</button>
       <button type="button" role="tab" id="tab-attendance" aria-controls="attendance" aria-selected="false" tabindex="-1">Viaturas sem checklist</button>
       <button type="button" role="tab" id="tab-overview" aria-controls="overview" aria-selected="false" tabindex="-1">Visão por base</button>
@@ -147,7 +148,13 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
       <div class="km-view-metrics"><div><small>Rodados no período</small><strong id="km-filtered-metric">—</strong></div><div><small>Viaturas com km apurados</small><strong id="km-vehicles-metric">0</strong></div></div>
       <div class="table-scroll"><table id="km-table"><thead><tr><th scope="col">Viatura</th><th scope="col">Total rodado</th><th scope="col">Intervalos entre trocas</th><th scope="col">km desde a troca anterior</th></tr></thead><tbody id="km-rows"></tbody></table></div>
       <p class="empty muted" id="km-note"></p>
+      </section>
+    <section id="operator-mileage" class="panel mileage" role="tabpanel" aria-labelledby="tab-operator-mileage" hidden>
       <div class="table-head"><h2>km rodados por operador</h2></div>
+      <div class="filters">
+        <label>Período<select id="operator-km-period"><option value="month" selected>Mês atual</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="0">Todo o histórico</option></select></label>
+        <label>Base<select id="operator-km-base"><option value="">Todas as bases</option></select></label>
+      </div>
       <div class="table-scroll"><table><thead><tr><th scope="col">Operador</th><th scope="col">km rodados</th><th scope="col">Turnos apurados</th></tr></thead><tbody id="km-operator-rows"></tbody></table></div>
       <p class="empty muted" id="km-operator-note"></p>
       <p class="empty muted">Diferença de odômetro entre a troca em que o operador recebeu e a troca seguinte em que entregou a mesma viatura. O período considera a data da entrega.</p>
@@ -190,7 +197,7 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
 </main>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
 <script defer src="mileage-budget.js?v=v69"></script>
-<script defer src="tv.js?v=47"></script>
+<script defer src="tv.js?v=48"></script>
 <script defer src="xlsx.js?v=1"></script>
 <script defer src="panel-exports.js?v=4"></script>
 </body>

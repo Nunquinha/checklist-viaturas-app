@@ -382,11 +382,12 @@ function startPanel() {
   const requestForm = get('request-code'), verifyForm = get('verify-code');
   const permitted = user => ['owner','manager','engineer'].includes(user?.role);
   const search = get('search'), filter = get('filter'), vehicleDialog = get('vehicle-dialog');
+  const operatorBase=get('operator-km-base');
   const kmBase = get('km-base'), budgetBase=get('budget-base');
   const pendingCategory = get('pending-category');
   const pendingBase = get('pending-base'), trendBase = get('trend-base');
   const attendanceBase = get('attendance-base');
-  for (const select of [kmBase,pendingBase,trendBase,budgetBase,attendanceBase]) {
+  for (const select of [kmBase,operatorBase,pendingBase,trendBase,budgetBase,attendanceBase]) {
     for (const [code,name] of bases) {
       const option = document.createElement('option');
       option.value = code;
@@ -558,24 +559,25 @@ function startPanel() {
     get('download-resolved-pdf').disabled = !reports.resolved;
   }
 
-  function mileagePeriod(period, now, base = kmBase.value) {
+  function mileageStart(period,now) {
     const month = new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now).slice(0,7);
     const days = Number(period);
-    const since = period==='month'?Date.parse(month+'-01T00:00:00-03:00'):days?now-days*86400000:0;
+    return period==='month'?Date.parse(month+'-01T00:00:00-03:00'):days?now-days*86400000:0;
+  }
+
+  function mileagePeriod(period, now, base = kmBase.value) {
+    const since=mileageStart(period,now);
     const calendar = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeZone:zone});
     const label = since?calendar.format(since)+' a '+calendar.format(now):'Todo o histórico até '+calendar.format(now);
     const selected = base ? [...records.values()].filter(record=>firstPrefixDigit(record.prefix)===base) : records.values();
     return {...shiftMileage(selected,since),since,label};
   }
 
-  function renderMileage() {
-    const period = get('km-period').value;
-    const now = Date.now();
-    const monthly = mileagePeriod('month',now,'');
-    get('km-month').textContent = monthly.totals.length ? number.format(kilometers(monthly.totals))+' km' : '—';
-    const {totals,skipped,since} = period==='month' && !kmBase.value ? monthly : mileagePeriod(period,now);
+  function renderOperatorMileage() {
+    if (get('operator-mileage').hidden) return;
+    const since=mileageStart(get('operator-km-period').value,Date.now());
     const operatorRows=get('km-operator-rows'), operatorNote=get('km-operator-note');
-    const byOperator=operatorMileage(records.values(),since,kmBase.value);
+    const byOperator=operatorMileage(records.values(),since,operatorBase.value);
     const operatorFragment=document.createDocumentFragment();
     for (const entry of byOperator) {
       const row=operatorFragment.appendChild(document.createElement('tr'));
@@ -585,6 +587,14 @@ function startPanel() {
     }
     operatorRows.replaceChildren(operatorFragment);
     operatorNote.textContent=byOperator.length?'':'Nenhum turno com as duas trocas confirmadas no recorte.';
+  }
+
+  function renderMileage() {
+    const period = get('km-period').value;
+    const now = Date.now();
+    const monthly = mileagePeriod('month',now,'');
+    get('km-month').textContent = monthly.totals.length ? number.format(kilometers(monthly.totals))+' km' : '—';
+    const {totals,skipped} = period==='month' && !kmBase.value ? monthly : mileagePeriod(period,now);
     get('download-km-pdf').disabled = totals.length===0;
     const rows = document.createDocumentFragment();
     for (const entry of totals) {
@@ -860,6 +870,7 @@ function startPanel() {
     get('refresh-now').hidden = demo;
     if (!vehicleDialog.open) {
       renderMileage();
+      renderOperatorMileage();
       renderBudget();
       if (kmView && !get('km-loading').hidden) { get('budget-pdf').disabled=true; get('budget-excel').disabled=true; }
       if (!kmView) {
@@ -1164,6 +1175,7 @@ function startPanel() {
   attendanceBase.onchange = renderMissingChecklists;
   get('km-period').onchange = renderMileage;
   kmBase.onchange = renderMileage;
+  operatorBase.onchange=get('operator-km-period').onchange=renderOperatorMileage;
   get('budget-search').oninput=renderBudget;budgetBase.onchange=renderBudget;
   get('open-km-month').onclick = () => {
     get('km-period').value = 'month';
@@ -1178,7 +1190,7 @@ function startPanel() {
   get('resolved-period').onchange = renderResolved;
   get('resolved-search').oninput = renderResolved;
   const allTabs = [...get('sections').querySelectorAll('[role="tab"]')];
-  const tabs = kmView ? allTabs.filter(tab=>['tab-mileage','tab-km-balance'].includes(tab.id)) : allTabs;
+  const tabs = kmView ? allTabs.filter(tab=>['tab-mileage','tab-operator-mileage','tab-km-balance'].includes(tab.id)) : allTabs;
   if (kmView) {
     for (const tab of allTabs) {
       if (tabs.includes(tab)) continue;
@@ -1197,6 +1209,7 @@ function startPanel() {
       get(tab.getAttribute('aria-controls')).hidden = !active;
     }
     if (selected.id==='tab-attendance') renderMissingChecklists();
+    if (selected.id==='tab-operator-mileage') renderOperatorMileage();
   }
   for (const [index,tab] of tabs.entries()) {
     tab.onclick = () => activateTab(tab);
