@@ -78,6 +78,29 @@ function shiftMileage(records, since) {
   return {totals:[...totals.values()].sort((a,b)=>b.total-a.total || a.prefix.localeCompare(b.prefix,'pt-BR')),skipped};
 }
 
+function operatorMileage(records,since,base='') {
+  const previous=new Map(), totals=new Map();
+  const name=value=>String(value??'').trim().replace(/\s+/g,' ');
+  const key=value=>name(value).normalize('NFC').toLocaleLowerCase('pt-BR');
+  const reading=value=>String(value??'').trim()?Number(value):NaN;
+  for (const record of [...records].sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id))) {
+    if (base && firstPrefixDigit(record.prefix)!==base) continue;
+    const before=previous.get(record.prefix);
+    const km=reading(record.km);
+    const valid=!record.solo && !record.prior && [undefined,'normal'].includes(record.mode) &&
+      Number.isSafeInteger(km) && km>=0 && key(record.incoming) && key(record.outgoing);
+    previous.set(record.prefix,valid?record:null);
+    const operator=key(record.outgoing);
+    const start=reading(before?.km);
+    if (!valid || !before || record.at<since || record.at<=before.at || operator!==key(before.incoming) || km<start) continue;
+    const total=totals.get(operator)||{name:name(record.outgoing),km:0,shifts:0};
+    total.km+=km-start;
+    total.shifts++;
+    totals.set(operator,total);
+  }
+  return [...totals.values()].sort((a,b)=>b.km-a.km||a.name.localeCompare(b.name,'pt-BR'));
+}
+
 function demonstrationRecords(now) {
   const cones = found => ({id:'cones',title:'Cones',expected:20,found,value:found===20?'Conforme':'Não Conforme',
     note:found===20?'':'Cones danificados foram retirados da viatura.'});
@@ -542,7 +565,7 @@ function startPanel() {
     const calendar = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeZone:zone});
     const label = since?calendar.format(since)+' a '+calendar.format(now):'Todo o histórico até '+calendar.format(now);
     const selected = base ? [...records.values()].filter(record=>firstPrefixDigit(record.prefix)===base) : records.values();
-    return {...shiftMileage(selected,since),label};
+    return {...shiftMileage(selected,since),since,label};
   }
 
   function renderMileage() {
@@ -550,7 +573,18 @@ function startPanel() {
     const now = Date.now();
     const monthly = mileagePeriod('month',now,'');
     get('km-month').textContent = monthly.totals.length ? number.format(kilometers(monthly.totals))+' km' : '—';
-    const {totals,skipped} = period==='month' && !kmBase.value ? monthly : mileagePeriod(period,now);
+    const {totals,skipped,since} = period==='month' && !kmBase.value ? monthly : mileagePeriod(period,now);
+    const operatorRows=get('km-operator-rows'), operatorNote=get('km-operator-note');
+    const byOperator=operatorMileage(records.values(),since,kmBase.value);
+    const operatorFragment=document.createDocumentFragment();
+    for (const entry of byOperator) {
+      const row=operatorFragment.appendChild(document.createElement('tr'));
+      addText(row.insertCell(),'strong',entry.name);
+      addText(row.insertCell(),'span',number.format(entry.km)+' km');
+      addText(row.insertCell(),'span',number.format(entry.shifts));
+    }
+    operatorRows.replaceChildren(operatorFragment);
+    operatorNote.textContent=byOperator.length?'':'Nenhum turno com as duas trocas confirmadas no recorte.';
     get('download-km-pdf').disabled = totals.length===0;
     const rows = document.createDocumentFragment();
     for (const entry of totals) {
@@ -856,7 +890,7 @@ function startPanel() {
     records = nextRecords;
   }
 
-  const dashboardCacheKey=kmView?'checklist-der-km-v4':'checklist-der-panel-v5';
+  const dashboardCacheKey=kmView?'checklist-der-km-v5':'checklist-der-panel-v6';
   function mileageProgress(message) {
     const notice=get('km-loading');
     notice.textContent=message||'';
@@ -878,7 +912,7 @@ function startPanel() {
   }
   function cacheMileage(scope) {
     try {
-      const rows=[...records.values()].map(({id,prefix,at,mode,solo,prior,km,results,incoming})=>({id,prefix,at,mode,solo,prior,km,...(kmView?{}:{results,incoming})}));
+      const rows=[...records.values()].map(({id,prefix,at,mode,solo,prior,km,results,incoming,outgoing})=>({id,prefix,at,mode,solo,prior,km,incoming,outgoing,...(kmView?{}:{results})}));
       sessionStorage.setItem(dashboardCacheKey,JSON.stringify({scope,syncedAt,checkpoint,records:rows}));
     } catch { /* The panel remains usable without a browser cache. */ }
   }
@@ -889,7 +923,7 @@ function startPanel() {
     if (!Number.isFinite(at)) return null;
     const results=(kmView?[]:Array.isArray(record.results)?record.results:[]).map(
       ({id,title,critical,value,expected,found,note})=>({id,title,critical,value,expected,found,note}));
-    return {id:record.id,prefix:record.prefix,at,results,mode:record.mode,solo:record.solo,prior:record.prior,km:record.km,incoming:kmView?'':record.incoming};
+    return {id:record.id,prefix:record.prefix,at,results,mode:record.mode,solo:record.solo,prior:record.prior,km:record.km,incoming:record.incoming,outgoing:record.outgoing};
   }
 
   async function readChecklistArchive(user) {
