@@ -26,7 +26,7 @@ function refreshFortnightTools(prefix) {
   fortnightTools = tools;
   const area = byId('fortnight-tools');
   area.innerHTML = tools.length ? tools.map((item,index)=>
-    '<fieldset class="fortnight-tool"><legend>'+escape(item.title)+(item.critical?' <span class="daily-critical">Crítico</span>':'')+'</legend>'+
+    '<fieldset class="fortnight-tool"><legend>'+escape(item.title)+'</legend>'+
     (item.expected==null?'':'<p class="muted">Quantidade esperada: '+escape(item.expected)+'</p>')+
     '<div class="choices">'+toolStatuses.map(status=>'<label><input type="radio" name="tool-status-'+index+
       '" value="'+status+'" required>'+status+'</label>').join('')+'</div>'+

@@ -184,7 +184,7 @@ function refresh() {
     byId(area).innerHTML=list.map((entry,index)=>{
       const group = area==='vehicles' && (!index || ChecklistFleet.base(entry.prefix)!==ChecklistFleet.base(list[index-1].prefix))
         ? '<h3>'+escape(ChecklistFleet.name(ChecklistFleet.base(entry.prefix)))+'</h3>' : '';
-      return group+'<details><summary>'+escape(entry.prefix||entry.title)+(entry.active?'':' · inativo')+'</summary><p>'+escape(entry.prefix?[decode(entry.prefix),entry.plate].filter(Boolean).join(' · '):itemScopes(entry).map(scopeLabel).join(', '))+(entry.critical?' · Crítico':'')+'</p><button type="button" data-index="'+index+'">'+(entry.active?'Desativar':'Reativar')+'</button></details>';
+      return group+'<details><summary>'+escape(entry.prefix||entry.title)+(entry.active?'':' · inativo')+'</summary><p>'+escape(entry.prefix?[decode(entry.prefix),entry.plate].filter(Boolean).join(' · '):itemScopes(entry).map(scopeLabel).join(', '))+'</p><button type="button" data-index="'+index+'">'+(entry.active?'Desativar':'Reativar')+'</button></details>';
     }).join('') || (area==='vehicles' ? '<p>Nenhuma viatura cadastrada nesta base.</p>' : '');
     byId(area).querySelectorAll('button').forEach(button=>button.onclick=()=>{
       const next={...state,[area]:state[area].map(entry=>entry===list[Number(button.dataset.index)]?{...entry,active:!entry.active}:entry)};
@@ -313,7 +313,7 @@ function renderChecks() {
       'Cadastre ou reative uma viatura no menu Viaturas para carregar os itens.';
   const equipment = itemsForVehicle(prefix);
   shown = equipment.length ? [...vehicleDailyChecks,...equipment] : [];
-  byId('checks').innerHTML=shown.length?shown.map(item=>'<fieldset><legend>'+escape(item.title)+(item.critical?' <span class="daily-critical">Crítico</span>':'')+'</legend>'+
+  byId('checks').innerHTML=shown.length?shown.map(item=>'<fieldset><legend>'+escape(item.title)+'</legend>'+
     (item.expected==null?'':'<p class="daily-requirement"><span class="daily-expected">Quantidade exigida: '+escape(item.expected)+'</span></p>')+
     '<div class="choices">'+['Conforme','Não Conforme'].map(value=>'<label><input type="radio" name="check-'+item.id+'" value="'+value+'">'+value+'</label>').join('')+
     '</div><label class="daily-note" hidden>Justificativa breve<input name="note-'+item.id+'" maxlength="300"></label></fieldset>').join(''):'<p>'+escape(emptyMessage)+'</p>';
@@ -357,7 +357,7 @@ function update() {
   byId('handover-signatures-title').textContent=solo?'3. Sua assinatura':'3. Assinaturas';
   fields.km.required=fields.fuel.required=true;
   checkOdometer();
-  let answered=0, critical=false;
+  let answered=0;
   for (const {item,radios,note,found} of dailyControls) {
     const value=radios.find(control=>control.checked)?.value;
     const exception=isNonconforming(value);
@@ -370,10 +370,8 @@ function update() {
     note.parentElement.hidden=!exception;
     note.required=exception;
     if(value)answered++;
-    if(item.critical&&exception)critical=true;
   }
   byId('progress').textContent=answered+' de '+shown.length+' conferidos';
-  byId('critical').hidden=!critical;
   const roles=solo?['operator']:['outgoing','incoming'];
   if(roles.join()!==Object.keys(pads).join()) buildPads(roles);
 }
@@ -802,7 +800,6 @@ function historyView() {
       (record.inspected?'<p>Tempo de conclusão: '+duration(record.durationMs)+'</p>':'')+
       (record.responsible?'<p>Responsável: '+escape(record.responsible)+'</p>':'')+
       (!solo&&record.missing?'<p>Ausente: '+(record.missing==='outgoing'?'quem entrega':'quem recebe')+'</p>':'')+
-      (record.results.some(item=>item.critical&&isNonconforming(item.value))?'<p class="warning">Problema em item crítico</p>':'')+
       (record.results.length?'<ul>'+record.results.map(item=>'<li>'+escape(item.title)+' — '+escape(item.value)+(!item.general&&item.found!=null?' · '+escape(item.found)+(item.expected!=null?' de '+escape(item.expected):' encontrados'):'')+(item.note?' · '+escape(item.note):'')+'</li>').join('')+'</ul>':'')+
       Object.entries(record.signatures).map(([role,url])=>'<p>'+ (solo?'Operador':role==='outgoing'?'Quem entrega':'Quem recebe')+'<img class="record-image" alt="Assinatura registrada" src="'+escape(url)+'"></p>').join('')+
       (record.mode==='deferred'&&!done?'<button type="button" data-record="'+index+'">Fazer checklist agora</button>':'')+'</details>';

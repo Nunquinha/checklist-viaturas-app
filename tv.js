@@ -22,8 +22,7 @@ function nonconformityHistory(records) {
       }
     }
   }
-  return {pending:[...open.values()].sort((a,b)=>Number(Boolean(b.critical))-Number(Boolean(a.critical)) ||
-    a.first-b.first || a.prefix.localeCompare(b.prefix,'pt-BR')),resolved:resolved.reverse()};
+  return {pending:[...open.values()].sort((a,b)=>a.first-b.first || a.prefix.localeCompare(b.prefix,'pt-BR')),resolved:resolved.reverse()};
 }
 
 const openNonconformities = records => nonconformityHistory(records).pending;
@@ -155,8 +154,7 @@ function nonconformityPdf(Pdf, pending, options) {
     grouped.get(item.prefix).push(item);
   }
   const {doc,font,header,finish} = derPdf(Pdf,options,'Relatório de não conformidades',
-    grouped.size+' viaturas com pendências · '+pending.length+' itens em aberto · '+
-    pending.filter(item=>item.critical).length+' críticos');
+    grouped.size+' viaturas com pendências · '+pending.length+' itens em aberto');
   const vehicle = (prefix,y,continuation=false)=>{
     doc.setFillColor('#e9eee9');
     doc.rect(15,y,180,8,'F');
@@ -171,7 +169,7 @@ function nonconformityPdf(Pdf, pending, options) {
     for (const item of items) {
       font(11,true);
       const photo=options.photos?.get(item.id), x=photo?43:19, width=191-x;
-      const title = doc.splitTextToSize((item.title || 'Item sem nome')+(item.critical?' · Crítico':''),width);
+      const title = doc.splitTextToSize((item.title || 'Item sem nome'),width);
       font(9);
       const count = item.count===1?'Primeiro registro':item.count+' checklists seguidos';
       const age = elapsedTime(now-item.first);
@@ -190,7 +188,7 @@ function nonconformityPdf(Pdf, pending, options) {
         if (!first) y = vehicle(prefix,y,true);
       }
       if (first) { y = vehicle(prefix,y); first = false; }
-      font(11,true,item.critical?'#8e302a':'#26382e');
+      font(11,true);
       pdfReferencePhoto(doc,photo,19,y-3,19);
       doc.text(title,x,y);
       font(9);
@@ -420,7 +418,7 @@ function startPanel() {
     get('vehicle-summary').textContent = '';
     if (vehicleDialog.open) vehicleDialog.close();
     get('refresh-now').hidden = true;
-    ['affected','pending','critical'].forEach(id=>get(id).textContent='');
+    ['affected','pending'].forEach(id=>get(id).textContent='');
     get('dashboard').hidden = true;
     get('gate-message').textContent = message;
     get('gate').hidden = false;
@@ -612,7 +610,6 @@ function startPanel() {
       if (pendingBase.value && firstPrefixDigit(item.prefix)!==pendingBase.value) return false;
       const category = String(item.prefix).match(/-(\d)(\d)\d$/)?.[2];
       if (pendingCategory?.value && category!==pendingCategory.value) return false;
-      if (filter.value==='critical' && !item.critical) return false;
       if (filter.value==='repeated' && item.count<2) return false;
       if (filter.value==='shortage' && !shortage(item)) return false;
       return !query || [item.prefix,item.title,item.note].some(value=>normalize(value).includes(query));
@@ -645,16 +642,14 @@ function startPanel() {
       vehicle.dataset.prefix = prefix;
       vehicle.open = open.has(prefix);
       const summary = vehicle.appendChild(document.createElement('summary'));
-      const critical = items.filter(item=>item.critical).length;
       addText(summary,'strong',prefix,'pending-prefix');
       addText(summary,'span',items.length+(items.length===1?' pendência':' pendências'));
-      if (critical) addText(summary,'span',critical+(critical===1?' crítica':' críticas'),'badge critical');
       addText(summary,'span','Mais antiga: '+age(Math.min(...items.map(item=>item.first))),'pending-age');
       const body = vehicle.appendChild(document.createElement('div'));
       body.className = 'pending-body';
       const checks = body.appendChild(document.createElement('ul'));
       checks.className = 'pending-checks';
-      const ordered = [...items].sort((a,b)=>Number(Boolean(b.critical))-Number(Boolean(a.critical)) || a.first-b.first);
+      const ordered = [...items].sort((a,b)=>a.first-b.first);
 
       for (const item of ordered) {
         const detail = checks.appendChild(document.createElement('li'));
@@ -664,7 +659,6 @@ function startPanel() {
         if (photo) header.append(photo);
         const title = header.appendChild(document.createElement('div'));
         addText(title,'strong',item.title || 'Item sem nome');
-        if (item.critical) addText(title,'span','Crítico','badge critical');
         if (!item.general && item.found!=null) addText(detail,'span',item.expected==null
           ? 'Quantidade encontrada: '+item.found
           : item.found+' de '+item.expected+' exigidos','line');
@@ -696,7 +690,6 @@ function startPanel() {
     const baseData = [], trendData = [];
     for (const [code,name] of bases) {
       const open = pending.filter(item=>firstPrefixDigit(item.prefix)===code);
-      const critical = open.filter(item=>item.critical);
       const row = baseRows.appendChild(document.createElement('tr'));
       const button = document.createElement('button');
       button.type = 'button';
@@ -713,10 +706,7 @@ function startPanel() {
       };
       row.insertCell().append(button);
       addText(row.insertCell(),'strong',open.length);
-      addText(row.insertCell(),'strong',critical.length,critical.length?'critical':'');
-      const oldest = critical.length?elapsed(Date.now()-critical[0].first):'—';
-      addText(row.insertCell(),'span',oldest);
-      baseData.push([name,open.length,critical.length,oldest]);
+      baseData.push([name,open.length]);
     }
     get('base-rows').replaceChildren(baseRows);
     const week = 7*86400000, offset = 3*3600000;
@@ -743,7 +733,7 @@ function startPanel() {
     const base = bases.find(([code])=>code===trendBase.value)?.[1] || 'Todas as bases';
     reports.overview = records.size ? {title:'Relatório de pendências por base',summary:'Comparativo da frota e evolução das últimas quatro semanas',
       tables:[
-        {title:'Pendências em aberto por base',columns:['Base','Em aberto','Críticas','Crítica mais antiga'],widths:[60,35,30,55],rows:baseData},
+        {title:'Pendências em aberto por base',columns:['Base','Em aberto'],widths:[125,55],rows:baseData},
         {title:'Evolução semanal · '+base,columns:['Semana iniciada em','Novas pendências','Resolvidas','Saldo'],widths:[60,50,40,30],rows:trendData}
       ]} : null;
     get('download-overview-pdf').disabled = !reports.overview;
@@ -831,7 +821,6 @@ function startPanel() {
 
     get('affected').textContent = new Set(pending.map(item=>item.prefix)).size;
     get('pending').textContent = pending.length;
-    get('critical').textContent = pending.filter(item=>item.critical).length;
     get('dashboard').hidden = false;
     get('gate').hidden = true;
     get('refresh-now').hidden = demo;
