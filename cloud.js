@@ -559,7 +559,7 @@
 
       updateStatus('Atualizando histórico do Drive…');
       refreshPendingQueue();
-      let cursor, head, reachedCheckpoint = false;
+      let cursor, head, reachedCheckpoint = false, renderedDaily = false;
       const reconcileReadings = state.dailyReadingRevision !== 3;
       const checkpoint = reconcileReadings ? null : state.historyCheckpoint;
       const fortnightIds = new Set(localFortnight.map(record=>record.id));
@@ -585,14 +585,7 @@
               daily.push({...record,cloudSaved:true});
             }
           }
-          if (kind==='fortnight' && !fortnightIds.has(record.id) && !deletedFortnightIds.has(record.id)) {
-            await inspections({...record,cloudSaved:true});
-            fortnightIds.add(record.id);
-          }
-          if (kind==='incident' && !incidentIds.has(record.id) && !deletedIncidentIds.has(record.id)) {
-            await incidents({...record,cloudSaved:true});
-            incidentIds.add(record.id);
-          }
+
         }
         if (daily.length) {
           await dailyHistory(syncSuffix,daily);
@@ -605,6 +598,21 @@
           const next = {...state,records:[...merged.values()].sort((a,b)=>b.id.localeCompare(a.id))};
           write(next);
           state = next;
+          if (!renderedDaily && !byId('historico').hidden) {
+            historyView();
+            renderedDaily = true;
+          }
+        }
+        for (const {kind,record} of batch.records) {
+          if (record.id===checkpoint) break;
+          if (kind==='fortnight' && !fortnightIds.has(record.id) && !deletedFortnightIds.has(record.id)) {
+            await inspections({...record,cloudSaved:true});
+            fortnightIds.add(record.id);
+          }
+          if (kind==='incident' && !incidentIds.has(record.id) && !deletedIncidentIds.has(record.id)) {
+            await incidents({...record,cloudSaved:true});
+            incidentIds.add(record.id);
+          }
         }
         cursor = batch.cursor;
       } while(cursor>0 && !reachedCheckpoint);
