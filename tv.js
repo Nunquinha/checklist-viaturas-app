@@ -383,7 +383,8 @@ function startPanel() {
   const permitted = user => ['owner','manager','engineer'].includes(user?.role);
   const search = get('search'), filter = get('filter'), vehicleDialog = get('vehicle-dialog');
   const operatorBase=get('operator-km-base');
-  const kmBase = get('km-base'), budgetBase=get('budget-base');
+  const kmBase = get('km-base'), budgetBase=get('budget-base'), budgetCategory=get('budget-category');
+  const serviceCategory = prefix => String(prefix).match(/-(\d)(\d)\d$/)?.[2];
   const pendingCategory = get('pending-category');
   const pendingBase = get('pending-base'), trendBase = get('trend-base');
   const attendanceBase = get('attendance-base');
@@ -632,19 +633,21 @@ function startPanel() {
   function renderBudget() {
     const target=get('budget-rows');target.replaceChildren();
     if(!budgetAllowed){
-      const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=7;
+      const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=8;
       cell.textContent='As metas de km não estão disponíveis neste perfil. Consulte com Administração, Gestão ou Engenheiro.';row.append(cell);target.append(row);
       get('budget-summary').textContent='Acesso conforme o perfil da conta.';return;
     }
     const all=window.ChecklistMileage.fleet(budgetVehicles,[...records.values()]);
     const query=normalize(get('budget-search').value.trim()),base=budgetBase.value;
-    const selected=all.filter(row=>(!base||row.prefix[4]===base)&&normalize(row.prefix+' '+row.plate).includes(query));
+    const selected=all.filter(row=>(!base||firstPrefixDigit(row.prefix)===base)&&
+      (!budgetCategory.value||serviceCategory(row.prefix)===budgetCategory.value)&&normalize(row.prefix+' '+row.plate).includes(query));
     const km=value=>value===null?'—':number.format(value)+' km';
     const day=value=>value?value.split('-').reverse().join('/'):'Sem data final';
     for(const item of selected){
       const row=document.createElement('tr');
       for(const value of [item.prefix,item.budget?day(item.budget.start)+' a '+day(item.budget.end):'—',
-        km(item.budget?.limit??null),km(item.used),km(item.remaining)])addText(row,'td',value);
+        km(item.budget?.limit??null),km(item.used),
+        Number.isFinite(item.used)&&item.budget?.limit>0?percent.format(item.used/item.budget.limit):'—',km(item.remaining)])addText(row,'td',value);
       const allowance=window.ChecklistMileage.dailyAllowance(item),dailyCell=document.createElement('td');
       dailyCell.textContent=allowance.daily===null?'—':number.format(allowance.daily)+' km/dia';
       if(allowance.days!==null)addText(dailyCell,'small',allowance.days+' dias restantes, incluindo hoje');
@@ -656,15 +659,15 @@ function startPanel() {
       if(item.lastKm!==null)addText(statusCell,'small','Última leitura: '+number.format(item.lastKm)+' km');
       row.append(statusCell);target.append(row);
     }
-    if(!selected.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=7;cell.textContent='Nenhuma viatura disponível para os filtros selecionados.';row.append(cell);target.append(row)}
-    get('budget-summary').textContent=all.filter(row=>row.budget).length+' metas configuradas · '+all.filter(row=>row.remaining!==null&&row.remaining<=0).length+' limites atingidos ou excedidos.';
+    if(!selected.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=8;cell.textContent='Nenhuma viatura disponível para os filtros selecionados.';row.append(cell);target.append(row)}
+    get('budget-summary').textContent=selected.filter(row=>row.budget).length+' metas configuradas · '+selected.filter(row=>row.remaining!==null&&row.remaining<=0).length+' limites atingidos ou excedidos.';
   }
 
   function filteredPending() {
     const query = normalize(search.value.trim());
     return pending.filter(item=>{
       if (pendingBase.value && firstPrefixDigit(item.prefix)!==pendingBase.value) return false;
-      const category = String(item.prefix).match(/-(\d)(\d)\d$/)?.[2];
+      const category = serviceCategory(item.prefix);
       if (pendingCategory?.value && category!==pendingCategory.value) return false;
       if (filter.value==='repeated' && item.count<2) return false;
       if (filter.value==='shortage' && !shortage(item)) return false;
@@ -1188,7 +1191,7 @@ function startPanel() {
   get('km-period').onchange = renderMileage;
   kmBase.onchange = renderMileage;
   operatorBase.onchange=get('operator-km-period').onchange=renderOperatorMileage;
-  get('budget-search').oninput=renderBudget;budgetBase.onchange=renderBudget;
+  get('budget-search').oninput=renderBudget;budgetBase.onchange=budgetCategory.onchange=renderBudget;
   get('open-km-month').onclick = () => {
     get('km-period').value = 'month';
     kmBase.value = '';

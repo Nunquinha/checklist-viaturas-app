@@ -162,8 +162,8 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
     </section>
     <section id="km-balance" class="panel mileage" role="tabpanel" aria-labelledby="tab-km-balance" hidden>
       <div class="table-head"><h2>km disponível por viatura</h2><div class="toolbar"><button id="budget-pdf" type="button" disabled>Gerar PDF</button><button id="budget-excel" type="button" disabled>Gerar Excel</button></div></div>
-      <div class="filters"><label>Buscar viatura<input id="budget-search" type="search" placeholder="Prefixo ou placa"></label><label>Base<select id="budget-base"><option value="">Todas as bases</option></select></label><p id="budget-summary" role="status"></p></div>
-      <div class="table-scroll"><table><thead><tr><th>Viatura</th><th>Período do limite</th><th>Limite</th><th>Rodados no período</th><th>km disponíveis</th><th>km disponíveis por dia</th><th>Situação</th></tr></thead><tbody id="budget-rows"></tbody></table></div>
+      <div class="filters"><label>Buscar viatura<input id="budget-search" type="search" placeholder="Prefixo ou placa"></label><label>Base<select id="budget-base"><option value="">Todas as bases</option></select></label><label>Categoria<select id="budget-category"><option value="">Todas as categorias</option><option value="1">Apoio</option><option value="6">Boiadeiro</option><option value="7">Combate a incêndio</option><option value="2">Guincho leve</option><option value="4">Guincho pesado</option><option value="0">Inspeção</option></select></label><p id="budget-summary" role="status"></p></div>
+      <div class="table-scroll"><table><thead><tr><th>Viatura</th><th>Período do limite</th><th>Limite</th><th>Rodados no período</th><th>Limite usado</th><th>km disponíveis</th><th>km disponíveis por dia</th><th>Situação</th></tr></thead><tbody id="budget-rows"></tbody></table></div>
       <p class="empty muted">Configure o limite, o período e o odômetro inicial no app, em Viaturas → Editar viatura. O saldo usa apenas os checklists recebidos pela base central. Leituras inconsistentes precisam de revisão.</p>
     </section>
     <section id="attendance" class="panel mileage" role="tabpanel" aria-labelledby="tab-attendance" hidden>
@@ -198,8 +198,8 @@ dialog{width:min(760px,calc(100% - 28px));max-height:86vh;border:1px solid #3b59
 </main>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
 <script defer src="mileage-budget.js?v=v69"></script>
-<script defer src="tv.js?v=49"></script>
+<script defer src="tv.js?v=50"></script>
 <script defer src="xlsx.js?v=1"></script>
-<script defer src="panel-exports.js?v=4"></script>
+<script defer src="panel-exports.js?v=5"></script>
 </body>
 </html>
