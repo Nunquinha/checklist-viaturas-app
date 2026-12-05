@@ -642,6 +642,7 @@ function startPanel() {
     const selected=all.filter(row=>(!base||firstPrefixDigit(row.prefix)===base)&&
       (!budgetCategory.value||serviceCategory(row.prefix)===budgetCategory.value)&&normalize(row.prefix+' '+row.plate).includes(query));
     const km=value=>value===null?'—':number.format(value)+' km';
+    const percent=new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1});
     const day=value=>value?value.split('-').reverse().join('/'):'Sem data final';
     for(const item of selected){
       const row=document.createElement('tr');
