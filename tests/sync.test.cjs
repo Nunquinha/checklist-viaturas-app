@@ -36,12 +36,13 @@ function client(s,email,options={}){
  const session={user,token:email,expires:Date.now()+3600000},data=options.data||new Map();
  data.set('checklist-cloud-session-v1',JSON.stringify(session));
  const nodes=new Map(),events={},timers=[],intervals=[];
- const noop=()=>{},node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,elements:{role:{}},dataset:{},replaceChildren:noop,scrollIntoView:noop});return nodes.get(id)};
+ const noop=()=>{},node=id=>{if(!nodes.has(id))nodes.set(id,{hidden:true,elements:{role:{}},dataset:{},addEventListener(n,f){events[id+":"+n]=f},close(){this.open=false},focus:noop,replaceChildren:noop,scrollIntoView:noop});return nodes.get(id)};
  const ctx={console,structuredClone,crypto:crypto.webcrypto,AbortSignal,Date,Map,Set,Blob,URL,
   navigator:{onLine:options.online!==false},document:{body:{classList:{toggle:noop}},visibilityState:'visible',querySelector:()=>({content:'https://fake.invalid/api'}),querySelectorAll:()=>[],addEventListener:(n,f)=>events[n]=f},
   fetch:async(_url,request)=>{const r=JSON.parse(request.body);r.user=user;const response=await s.request(r);return {ok:true,json:async()=>response}},
   indexedDB:indexedHistory(data),draftStatus:noop,restoreDailyDraft:noop,
   localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},
+  showChecklistNotice(title){node('checklist-notice-title').textContent=title;node('checklist-notice-dialog').open=true},time:()=>'',
   byId:node,state:undefined,historyFilters:{},database:undefined,fields:{vehicle:{}},fortnightFields:{vehicle:{}},
   handover:{reset:noop},fortnight:{reset:noop},handoverStarted:null,fortnightStarted:null,incidentFields:{description:{value:''}},
   resetIncident:noop,resetIncidentHistoryFilters:noop,buildPads:noop,refreshFortnightPads:noop,refresh:noop,renderChecks:noop,page:noop,
@@ -87,6 +88,20 @@ function client(s,email,options={}){
   const restricted=client(server(),role+'@test.invalid',{role});await restricted.sync();
   assert.throws(()=>restricted.add('Forbidden'),/não pode atualizar cadastros/);
  }
+ const pendingServer=server(),vehicle=client(pendingServer,'receipt@test.invalid',{role:'vehicle',online:false});
+ vehicle.data.set(vehicle.key,JSON.stringify({...initial(),records:[{id:'offline',prefix:'ITG-101'}]}));
+ const reopenedVehicle=client(pendingServer,'receipt@test.invalid',{role:'vehicle',data:vehicle.data,online:false});
+ const dialog=reopenedVehicle.nodes.get('checklist-notice-dialog');
+ assert.equal(dialog.open,true);
+ assert.equal(dialog.dataset.awaitingDelivery,'true');
+ let blocked=false;
+ reopenedVehicle.events['checklist-notice-dialog:cancel']({preventDefault(){blocked=true}});
+ assert.equal(blocked,true);
+ reopenedVehicle.ctx.navigator.onLine=true;
+ await reopenedVehicle.sync();
+ assert.equal(dialog.open,true);
+ assert.equal(dialog.dataset.awaitingDelivery,undefined);
+ assert.equal(reopenedVehicle.nodes.get('checklist-notice-title').textContent,'Checklist enviado');
  const engineer=client(server(),'engineer@test.invalid',{role:'engineer'});await engineer.sync();engineer.add('Engineer addition');await engineer.sync();assert.equal(engineer.ctx.state.dirty,false);
  // A confirmed daily record moves out of localStorage while unsent data remains durable.
  const migrated=client(server(),'migration@test.invalid');

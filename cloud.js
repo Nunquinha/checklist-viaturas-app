@@ -200,17 +200,39 @@
     state=next;
   }
 
+  const receiptDialog = byId('checklist-notice-dialog');
+  const receiptButton = byId('checklist-notice-ack');
+  receiptDialog.addEventListener('cancel',event=>{
+    if (receiptDialog.dataset.awaitingDelivery) event.preventDefault();
+  });
+  receiptDialog.addEventListener('close',()=>{
+    if (!receiptDialog.open && receiptDialog.dataset.dailyReceipt) restorePendingReceipt();
+  });
+
+  function restorePendingReceipt() {
+    if (!active() || !isVehicleSession()) return;
+    const record = state.records.find(record=>!record.cloudSaved);
+    if (!record) return;
+    dailyReceipt = record.id;
+    showDailyReceipt(record,false);
+  }
+
   function showDailyReceipt(record, received) {
     const title = received ? 'Checklist enviado' : 'Checklist salvo no celular';
     const detail = received
       ? 'A base recebeu o checklist. Pode seguir o turno.'
-      : 'O envio está pendente. O app tenta de novo sozinho quando houver internet. Não precisa refazer.';
+      : 'Aguardando confirmação da base. O app reenvia sozinho quando houver internet. Mesmo se fechar o app, este checklist fica salvo no celular.';
     const protocol = record.prefix+' · '+time(record.inspected)+' · Protocolo '+record.id;
     const dialog = byId('checklist-notice-dialog');
     const ownsDialog = dialog.open && dialog.dataset.dailyReceipt===record.id;
     if (!received || ownsDialog || !updateWouldInterruptWork()) {
       showChecklistNotice(title,detail,protocol);
       dialog.dataset.dailyReceipt = record.id;
+      if (!received && isVehicleSession()) dialog.dataset.awaitingDelivery = 'true';
+      else delete dialog.dataset.awaitingDelivery;
+      receiptButton.disabled = Boolean(dialog.dataset.awaitingDelivery);
+      receiptButton.textContent = receiptButton.disabled ? 'Aguardando envio…' : 'Entendi';
+      if (received && ownsDialog) receiptButton.focus();
     }
     byId('daily-receipt-status').textContent = received ? 'Checklist recebido pela base' : 'Checklist salvo no celular · aguardando envio';
   }
@@ -297,6 +319,13 @@
     if (database) database.then(db=>db.close()).catch(()=>{});
     database = undefined;
     dailyReceipt = null;
+    if (receiptDialog.dataset.dailyReceipt) {
+      delete receiptDialog.dataset.dailyReceipt;
+      delete receiptDialog.dataset.awaitingDelivery;
+      receiptButton.disabled = false;
+      receiptButton.textContent = 'Entendi';
+      if (receiptDialog.open) receiptDialog.close();
+    }
     byId('daily-receipt-status').textContent = '';
     session = next;
     logoutButton.hidden = isVehicleSession();
@@ -346,6 +375,7 @@
       byId('cloud-identity').textContent = [roles[session.user.role],session.user.prefix].filter(Boolean).join(' · ');
       byId('cloud-status').textContent = 'Aguardando sincronização';
       page(readingOnly()?'historico':'troca');
+      restorePendingReceipt();
       schedule();
     }
   }

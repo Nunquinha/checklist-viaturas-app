@@ -997,6 +997,10 @@ function startPanel() {
         sessionToken = active.token;
         accessScope = null;
       }
+      const savedCheckpoint=checkpoint;
+      // Start the incremental read while access and catalog are checked.
+      const incremental=savedCheckpoint ? rpc(active.token,'listRecords',{cursor:null,checkpoint:savedCheckpoint})
+        .then(data=>({data}),error=>({error})) : null;
       const bootstrap=await rpc(active.token,'bootstrap',{version:budgetVersion,readOdometerCorrections:true});
       if(session()?.token!==active.token)return;
       const user=bootstrap.user;
@@ -1041,7 +1045,9 @@ function startPanel() {
       const nextRecords = historyPartial ? new Map() : new Map(records);
       do {
         step='histórico';
-        const batch = await rpc(active.token,'listRecords',{cursor,checkpoint:checkpoint ?? null});
+        const prefetched=cursor===null && incremental && checkpoint===savedCheckpoint ? await incremental : null;
+        if (prefetched?.error) throw prefetched.error;
+        const batch = prefetched?.data ?? await rpc(active.token,'listRecords',{cursor,checkpoint:checkpoint ?? null});
         if (session()?.token!==active.token) return;
         head ??= batch.records[0]?.record.id;
         for (const {kind,record} of batch.records) {
