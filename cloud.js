@@ -202,6 +202,13 @@
 
   const receiptDialog = byId('checklist-notice-dialog');
   const receiptButton = byId('checklist-notice-ack');
+  const retryDailyButton = byId('daily-send-retry');
+  const dailySendFeedback = byId('daily-send-feedback');
+  function updateDailySendFeedback(message='') {
+    dailySendFeedback.textContent = message;
+    dailySendFeedback.hidden = !message;
+  }
+  retryDailyButton.onclick = sync;
   receiptDialog.addEventListener('cancel',event=>{
     if (receiptDialog.dataset.awaitingDelivery) event.preventDefault();
   });
@@ -231,6 +238,9 @@
       if (!received && isVehicleSession()) dialog.dataset.awaitingDelivery = 'true';
       else delete dialog.dataset.awaitingDelivery;
       receiptButton.disabled = Boolean(dialog.dataset.awaitingDelivery);
+      retryDailyButton.hidden = !receiptButton.disabled;
+      retryDailyButton.disabled = syncing;
+      updateDailySendFeedback();
       receiptButton.textContent = receiptButton.disabled ? 'Aguardando envio…' : 'Entendi';
       if (received && ownsDialog) receiptButton.focus();
     }
@@ -323,6 +333,8 @@
       delete receiptDialog.dataset.dailyReceipt;
       delete receiptDialog.dataset.awaitingDelivery;
       receiptButton.disabled = false;
+      retryDailyButton.hidden = true;
+      updateDailySendFeedback();
       receiptButton.textContent = 'Entendi';
       if (receiptDialog.open) receiptDialog.close();
     }
@@ -471,7 +483,8 @@
       }
     }
     syncRequested = false;
-    syncButton.disabled = logoutButton.disabled = true;
+    syncButton.disabled = logoutButton.disabled = retryDailyButton.disabled = true;
+    if (receiptDialog.dataset.awaitingDelivery) updateDailySendFeedback('Enviando à base…');
     updateStatus('Sincronizando com o Drive…');
     error();
     byId('review-km-conflicts').hidden=true;
@@ -681,10 +694,14 @@
       }
       const queuedDaily = isVehicleSession() && state.records.some(record=>!record.cloudSaved);
       const retryable = /^(Conexão indisponível|A base ainda não confirmou|A base está recebendo)/.test(failure.message);
+      if (queuedDaily && receiptDialog.dataset.awaitingDelivery) {
+        updateDailySendFeedback(!navigator.onLine ? 'Sem internet. O checklist continua salvo.' :
+          failure.message.startsWith('Conexão indisponível') ? 'A base não respondeu. O checklist continua salvo.' : failure.message);
+      }
       if (!queuedDaily || !retryable) error(failure.message);
     } finally {
       syncing = false;
-      syncButton.disabled = logoutButton.disabled = false;
+      syncButton.disabled = logoutButton.disabled = retryDailyButton.disabled = false;
       renderFleetUpdate();
       if (isVehicleSession() && document.visibilityState==='visible' && !updateBanner.hidden) void applyFleetUpdate();
       refreshPendingQueue();
