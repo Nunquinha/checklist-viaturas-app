@@ -680,7 +680,8 @@ function latestOdometer(prefix) {
   return previous;
 }
 function checkOdometer() {
-  const previous=latestOdometer(fields.vehicle.value||window.checklistCloud?.vehicle||resumed?.prefix);
+  const prefix=fields.vehicle.value||window.checklistCloud?.vehicle||resumed?.prefix;
+  const previous=latestOdometer(prefix);
   const difference=previous ? fields.km.valueAsNumber-previous.km : NaN;
   const reference=byId('odometer-reference');
   const referenceText=previous ? 'Última leitura: '+new Intl.NumberFormat('pt-BR').format(previous.km)+' km' :
@@ -694,9 +695,36 @@ function checkOdometer() {
   if (notice.textContent!==message) notice.textContent=message;
   notice.hidden=!message;
   fields.km.setCustomValidity(difference<0?message:'');
-  return {difference,message};
+  return {difference,message,key:JSON.stringify([prefix,previous?.km,fields.km.valueAsNumber])};
 }
-fields.km.addEventListener('input',checkOdometer);
+const odometerDialog=byId('odometer-confirm-dialog');
+let confirmedOdometer, pendingOdometer, saveAfterOdometer;
+function askOdometerConfirmation(reading, resumeSave=false) {
+  if (odometerDialog.open) return;
+  pendingOdometer=reading.key;
+  saveAfterOdometer=resumeSave;
+  byId('odometer-confirm-message').textContent=reading.message;
+  odometerDialog.returnValue='';
+  odometerDialog.showModal();
+}
+odometerDialog.addEventListener('close',()=>{
+  const reading=checkOdometer();
+  if (odometerDialog.returnValue==='confirm' && reading.key===pendingOdometer) {
+    confirmedOdometer=reading.key;
+    if (saveAfterOdometer) handover.requestSubmit();
+  } else if (!byId('troca').hidden) fields.km.focus();
+});
+handover.addEventListener('reset',()=>{confirmedOdometer=undefined;pendingOdometer=undefined;});
+fields.km.addEventListener('input',()=>{
+  confirmedOdometer=undefined;
+  checkOdometer();
+});
+fields.km.addEventListener('change',()=>{
+  const reading=checkOdometer();
+  if (reading.difference>200 && reading.key!==confirmedOdometer && !document.querySelector('dialog[open]')) {
+    askOdometerConfirmation(reading);
+  }
+});
 handover.onsubmit=event=>{
   event.preventDefault();
   if (window.checklistCloud?.isEngineerPreview || !checkDailyDraftWindow() || updateDailyCooldown()) return;
@@ -716,7 +744,10 @@ handover.onsubmit=event=>{
   if(results.some(item=>isNonconforming(item.value)&&!item.note))return alert('Informe o motivo de cada não conformidade.');
   const odometer=checkOdometer();
   if (odometer.difference<0) { fields.km.reportValidity(); return; }
-  if (odometer.difference>200 && !confirm(odometer.message+'\n\nConfirme apenas se você conferiu o odômetro da viatura.')) { fields.km.focus(); return; }
+  if (odometer.difference>200 && odometer.key!==confirmedOdometer) {
+    askOdometerConfirmation(odometer,true);
+    return;
+  }
   if (!checkDailyDraftWindow()) return;
   const startedAt=handoverStarted??Date.now();
   const savedSignatures=padImages(pads);
