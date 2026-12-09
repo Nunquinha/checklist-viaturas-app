@@ -542,6 +542,14 @@
             remote=await rpcSync('catalog');
           }
         }
+        for (const vehicle of draft.vehicles) {
+          if (!vehicle.odometerChanges?.length) continue;
+          const confirmed=saved.vehicles.find(row=>row.prefix===vehicle.prefix)?.odometerChanges;
+          if (confirmed?.length!==vehicle.odometerChanges.length || !vehicle.odometerChanges.every((change,index)=>
+            confirmed[index].at===change.at && confirmed[index].exitKm===change.exitKm && confirmed[index].entryKm===change.entryKm)) {
+            throw Error('A base não confirmou a troca de veículo. A cópia deste aparelho foi preservada.');
+          }
+        }
         again = ['vehicles','items','operators'].some(key=>local[key]!==state[key]);
         const during=again?ChecklistCatalogSync.merge(ChecklistCatalogSync.snapshot(local),state,saved):null;
         const next = {...state,...(!again?ChecklistCatalogSync.snapshot(saved):

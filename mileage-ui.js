@@ -2,6 +2,13 @@
 window.ChecklistMileageUI=(()=>{
   const names=['kmLimit','kmStart','kmEnd','kmInitial'];
   const form=byId('fleet'),enabled=byId('km-budget-enabled'),inputs=Object.fromEntries(names.map(name=>[name,form.elements[name]]));
+  const replacing=byId('vehicle-replacement-enabled');
+  const replacementInputs=['replacementAt','replacementExit','replacementEntry'].map(name=>form.elements[name]);
+  function toggleReplacement(){
+    byId('vehicle-replacement-fields').hidden=!replacing.checked;
+    for(const input of replacementInputs) input.disabled=!(input.required=replacing.checked);
+  }
+  replacing.onchange=toggleReplacement;
   const number=new Intl.NumberFormat('pt-BR');
   const display=value=>value===null?'—':number.format(value)+' km';
   const day=value=>value?value.split('-').reverse().join('/'):'Sem data final';
@@ -10,6 +17,14 @@ window.ChecklistMileageUI=(()=>{
     for(const [name,input] of Object.entries(inputs)){input.disabled=!enabled.checked;input.required=enabled.checked&&name!=='kmEnd'}
   }
   function fill(vehicle){
+    byId('vehicle-replacement').hidden=!vehicle;
+    replacing.checked=false;
+    for(const input of replacementInputs) input.value='';
+    toggleReplacement();
+    const lastChange=vehicle?.odometerChanges?.at(-1);
+    const last=byId('vehicle-replacement-last');
+    last.hidden=!lastChange;
+    last.textContent=lastChange ? 'Última troca: '+time(lastChange.at)+' · Entrada '+display(lastChange.entryKm) : '';
     const value=vehicle?.kmBudget;enabled.checked=!!value;
     inputs.kmLimit.value=value?.limit??'';inputs.kmInitial.value=value?.initial??'';
     inputs.kmStart.value=value?.start||'';inputs.kmEnd.value=value?.end||'';toggle();
@@ -19,6 +34,17 @@ window.ChecklistMileageUI=(()=>{
     const value={limit:inputs.kmLimit.value,initial:inputs.kmInitial.value,start:inputs.kmStart.value,end:inputs.kmEnd.value};
     const checked=ChecklistMileage.config(value);
     return {limit:checked.limit,initial:checked.initial,start:checked.start,end:checked.end};
+  }
+  function readReplacement(vehicle){
+    const changes=vehicle?.odometerChanges;
+    if(!replacing.checked) return changes;
+    const [when,exit,entry]=replacementInputs.map(input=>input.value);
+    const at=Date.parse(when+'-03:00'), exitKm=ChecklistMileage.whole(exit), entryKm=ChecklistMileage.whole(entry);
+    if(!vehicle || !Number.isFinite(at) || at>Date.now() || at<=(changes?.at(-1)?.at??0) || exitKm===null || entryKm===null)
+      throw Error('Confira a data da troca e os odômetros de saída e entrada. A troca deve ser posterior à última registrada e já ter ocorrido.');
+    const before=latestOdometer(vehicle.prefix,at-1);
+    if(before && exitKm<before.km) throw Error('O odômetro de saída deve ser igual ou maior que a última leitura do veículo anterior.');
+    return [...(changes||[]),{at,exitKm,entryKm}];
   }
   function dailyDisplay(row){
     const value=ChecklistMileage.dailyAllowance(row);
@@ -45,5 +71,5 @@ window.ChecklistMileageUI=(()=>{
     ].map(([label,value])=>'<div><strong>'+number.format(value)+'</strong><span>'+label+'</span></div>').join('');
   }
   enabled.onchange=toggle;byId('km-balance-search').oninput=render;byId('km-balance-base').onchange=render;fill();render();
-  return {fill,read,render,reset:()=>fill()};
+  return {fill,read,readReplacement,render,reset:()=>fill()};
 })();

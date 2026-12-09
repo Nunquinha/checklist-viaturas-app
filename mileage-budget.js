@@ -23,6 +23,12 @@
     const raw=record.inspected || record.exchange || record.at;
     const at=typeof raw==='number'?raw:Date.parse(raw);return Number.isFinite(at)?at:null;
   }
+  function replacements(vehicle) {
+    return Array.isArray(vehicle?.odometerChanges) ? vehicle.odometerChanges : [];
+  }
+  function replacementAt(vehicle, at) {
+    return replacements(vehicle).findLast(change=>change.at<=at);
+  }
   function summarize(vehicle,records,now=Date.now()){
     const empty={prefix:vehicle.prefix,plate:vehicle.plate||'',budget:null,used:null,remaining:null,lastKm:null,lastAt:null,readings:0,issues:[]};
     let budget;
@@ -41,16 +47,26 @@
       else unique.set(id,row);
     }
     const ordered=[...unique.values()].sort((a,b)=>readingAt(a)-readingAt(b)||String(a.id||'').localeCompare(String(b.id||'')));
-    let last=budget.initial;
+    const changes=replacements(vehicle).filter(change=>change.at>=budget.from && change.at<budget.until && change.at<=now);
+    let last=budget.initial, used=0, nextChange=0;
+    function applyReplacement(change) {
+      if(change.exitKm<last) result.issues.push('O odômetro de saída é menor que a última leitura do veículo anterior.');
+      else used+=change.exitKm-last;
+      last=change.entryKm;
+      result.lastKm=last;
+      result.lastAt=change.at;
+    }
     for(const row of ordered){
       const km=whole(row.km),at=readingAt(row);
+      while(nextChange<changes.length && changes[nextChange].at<=at) applyReplacement(changes[nextChange++]);
       if(km===null){result.issues.push('Há um checklist com odômetro ausente ou inválido.');continue}
       if(km<last){result.issues.push('Há uma leitura menor que o odômetro anterior.');continue}
-      last=km;result.lastKm=km;result.lastAt=at;result.readings++;
+      used+=km-last;last=km;result.lastKm=km;result.lastAt=at;result.readings++;
     }
+    while(nextChange<changes.length) applyReplacement(changes[nextChange++]);
     if(result.issues.length)return {...result,status:'review',label:'Revisar leituras'};
-    if(!result.readings)return {...result,status:'awaiting',label:'Aguardando primeiro checklist'};
-    const used=last-budget.initial,remaining=budget.limit-used;
+    if(!result.readings&&!changes.length)return {...result,status:'awaiting',label:'Aguardando primeiro checklist'};
+    const remaining=budget.limit-used;
     const status=remaining<0?'exceeded':remaining===0?'exhausted':remaining<=budget.limit*.1?'low':'available';
     const labels={exceeded:'Limite excedido',exhausted:'Limite atingido',low:'Saldo baixo',available:'Disponível'};
     return {...result,used,remaining,status,label:labels[status],closed:now>=budget.until};
@@ -65,7 +81,7 @@
     const days=Math.round((row.budget.until-dateStart(today))/86400000);
     return {days,daily:Math.floor(Math.max(0,row.remaining)*100/days)/100};
   }
-  const api={whole,config,summarize,fleet,readingAt,dailyAllowance};
+  const api={whole,config,summarize,fleet,readingAt,dailyAllowance,replacementAt};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.ChecklistMileage=api;
 })(typeof window==='undefined'?null:window);

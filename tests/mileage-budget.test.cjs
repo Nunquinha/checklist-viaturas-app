@@ -41,3 +41,15 @@ assert.equal(km.dailyAllowance(km.summarize(vehicle,[],now),now).daily,null);
 assert.equal(km.dailyAllowance(km.summarize(vehicle,[reading('over','2026-11-24',11200)],now),now).daily,0);
 assert.equal(km.dailyAllowance(km.summarize(vehicle,rows,now),Date.parse('2026-11-25T01:00:00Z')).days,7);
 console.log('PASS: daily allowance, inclusive Brasilia dates, conservative rounding, no end date, expired and exceeded balances.');
+
+const swapped={...vehicle,odometerChanges:[
+  {at:at('2026-11-15'),exitKm:10200,entryKm:4000},
+  {at:at('2026-11-23'),exitKm:4100,entryKm:80000}
+]};
+const afterSwap=[...rows.slice(0,2),reading('new','2026-11-18',4050),reading('third','2026-11-24',80100)];
+assert.equal(km.summarize(swapped,afterSwap,now).used,400);
+assert.equal(km.summarize(swapped,afterSwap,now).remaining,600);
+assert.equal(km.summarize(swapped,afterSwap,at('2026-11-23')).remaining,700);
+assert.equal(km.replacementAt(swapped,at('2026-11-14')),undefined);
+assert.equal(km.replacementAt(swapped,at('2026-11-23')).entryKm,80000);
+assert.equal(km.summarize(swapped,[...afterSwap,reading('lower','2026-11-20',3999)],now).status,'review');

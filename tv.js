@@ -56,7 +56,7 @@ function materialsToReplace(pending) {
   return [...materials.values()].sort((a,b)=>b.total-a.total || a.title.localeCompare(b.title,'pt-BR'));
 }
 
-function shiftMileage(records, since) {
+function shiftMileage(records, since, replacementAt = () => undefined) {
   const previous = new Map(), totals = new Map();
   let skipped = 0;
   for (const record of [...records].sort((a,b)=>a.at-b.at || a.id.localeCompare(b.id))) {
@@ -65,20 +65,20 @@ function shiftMileage(records, since) {
     const raw = record.mode==='deferred' || record.mode==='absent' ? null : record.km;
     const number = typeof raw==='number' || (typeof raw==='string' && raw.trim()) ? Number(raw) : NaN;
     const valid = Number.isSafeInteger(number) && number>=0;
-    previous.set(record.prefix,valid?number:null);
+    previous.set(record.prefix,valid?{km:number,segment:replacementAt(record)}:null);
     if (record.at<since || before===undefined) continue;
-    if (!valid || before===null || number<before) {
+    if (!valid || before===null || before.segment!==replacementAt(record) || number<before.km) {
       skipped++;
       continue;
     }
     const summary = totals.get(record.prefix) || {prefix:record.prefix,total:0,count:0};
-    const delta = number-before;
+    const delta = number-before.km;
     totals.set(record.prefix,{...summary,total:summary.total+delta,count:summary.count+1,last:delta});
   }
   return {totals:[...totals.values()].sort((a,b)=>b.total-a.total || a.prefix.localeCompare(b.prefix,'pt-BR')),skipped};
 }
 
-function operatorMileage(records,since,base='') {
+function operatorMileage(records,since,base='',replacementAt = () => undefined) {
   const previous=new Map(), totals=new Map();
   const name=value=>String(value??'').trim().replace(/\s+/g,' ');
   const key=value=>name(value).normalize('NFC').toLocaleLowerCase('pt-BR');
@@ -92,7 +92,7 @@ function operatorMileage(records,since,base='') {
     previous.set(record.prefix,valid?record:null);
     const operator=key(record.outgoing);
     const start=reading(before?.km);
-    if (!valid || !before || record.at<since || record.at<=before.at || operator!==key(before.incoming) || km<start) continue;
+    if (!valid || !before || record.at<since || record.at<=before.at || operator!==key(before.incoming) || replacementAt(before)!==replacementAt(record) || km<start) continue;
     const total=totals.get(operator)||{name:name(record.outgoing),km:0,shifts:0};
     total.km+=km-start;
     total.shifts++;
@@ -566,19 +566,20 @@ function startPanel() {
     return period==='month'?Date.parse(month+'-01T00:00:00-03:00'):days?now-days*86400000:0;
   }
 
+  const odometerSegment = record => window.ChecklistMileage.replacementAt(budgetVehicles.find(vehicle=>vehicle.prefix===record.prefix),record.at)?.at;
   function mileagePeriod(period, now, base = kmBase.value) {
     const since=mileageStart(period,now);
     const calendar = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeZone:zone});
     const label = since?calendar.format(since)+' a '+calendar.format(now):'Todo o histórico até '+calendar.format(now);
     const selected = base ? [...records.values()].filter(record=>firstPrefixDigit(record.prefix)===base) : records.values();
-    return {...shiftMileage(selected,since),since,label};
+    return {...shiftMileage(selected,since,odometerSegment),since,label};
   }
 
   function renderOperatorMileage() {
     if (get('operator-mileage').hidden) return;
     const now=Date.now(), since=mileageStart(get('operator-km-period').value,now);
     const operatorRows=get('km-operator-rows'), operatorNote=get('km-operator-note');
-    const byOperator=operatorMileage(records.values(),since,operatorBase.value);
+    const byOperator=operatorMileage(records.values(),since,operatorBase.value,odometerSegment);
     const operatorFragment=document.createDocumentFragment();
     for (const entry of byOperator) {
       const row=operatorFragment.appendChild(document.createElement('tr'));
@@ -1022,7 +1023,7 @@ function startPanel() {
           typeof item.photo==='string' && /^data:image\/(jpeg|png|webp);base64,/i.test(item.photo))
           .map(item=>[item.id,item.photo]));
       }
-      if(bootstrap.catalog){budgetVehicles=(bootstrap.catalog.vehicles||[]).filter(vehicle=>!user.prefix||vehicle.prefix===user.prefix).map(({prefix,plate,active,kmBudget})=>({prefix,plate,active,kmBudget}));budgetVersion=bootstrap.catalog.version}
+      if(bootstrap.catalog){budgetVehicles=(bootstrap.catalog.vehicles||[]).filter(vehicle=>!user.prefix||vehicle.prefix===user.prefix).map(({prefix,plate,active,kmBudget,odometerChanges})=>({prefix,plate,active,kmBudget,odometerChanges}));budgetVersion=bootstrap.catalog.version}
       const mileageScope=user.email ? JSON.stringify([user.email,scope]) : null;
       if (mileageScope && !syncedAt && restoreMileage(mileageScope)) {
         render();

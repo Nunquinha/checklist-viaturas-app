@@ -266,8 +266,12 @@ fleet.onsubmit=event=>{
   if(state.vehicles.some(vehicle=>vehicle.prefix===prefix&&vehicle.prefix!==editingVehicle))return alert('Este prefixo já está cadastrado.');
   if(email&&state.vehicles.some(vehicle=>vehicle.prefix!==editingVehicle&&vehicle.email?.toLowerCase()===email))return alert('Este e-mail já está vinculado a outra viatura.');
   if(!window.ChecklistMileageUI)return alert('Aguarde o controle de km carregar e tente novamente.');
-  let kmBudget;try{kmBudget=window.ChecklistMileageUI.read()}catch(error){return alert(error.message)}
-  const vehicles=editingVehicle?state.vehicles.map(vehicle=>vehicle.prefix===editingVehicle?{...vehicle,email,plate,kmBudget}:vehicle):[...state.vehicles,{prefix,email,plate,kmBudget,active:true}];
+  let kmBudget,odometerChanges;
+  try{
+    kmBudget=window.ChecklistMileageUI.read();
+    odometerChanges=window.ChecklistMileageUI.readReplacement(state.vehicles.find(vehicle=>vehicle.prefix===editingVehicle));
+  }catch(error){return alert(error.message)}
+  const vehicles=editingVehicle?state.vehicles.map(vehicle=>vehicle.prefix===editingVehicle?{...vehicle,email,plate,kmBudget,...(odometerChanges?{odometerChanges}:{})}:vehicle):[...state.vehicles,{prefix,email,plate,kmBudget,active:true}];
   if(save({...state,vehicles})){resetFleet();refresh();byId('notice').textContent='Cadastro da viatura salvo no aparelho. Aguarde a confirmação de sincronização.';}
 };
 async function preparePhoto(file) {
@@ -668,14 +672,19 @@ function updateDailyCooldown(now=Date.now()) {
   if (locked) dailyCooldownTimer=setTimeout(updateDailyCooldown,(remaining-1)%60000+1);
   return locked;
 }
-function latestOdometer(prefix) {
-  let previous=state.lastDailyOdometer?.[prefix];
+function latestOdometer(prefix, at=Date.now()) {
+  const vehicle=state.vehicles.find(row=>row.prefix===prefix);
+  const replacement=window.ChecklistMileage?.replacementAt(vehicle,at);
+  const eligible=reading=>reading && reading.at<=at && (!replacement || reading.at>=replacement.at);
+  let previous=replacement ? {km:replacement.entryKm,at:replacement.at,replacement:true} : undefined;
+  const cached=state.lastDailyOdometer?.[prefix];
+  if(eligible(cached)) previous=cached;
   const central=state.centralDailyOdometer;
-  if (central?.prefix===prefix && (!previous || central.at>=previous.at)) previous=central;
+  if (central?.prefix===prefix && eligible(central) && (!previous || central.at>=previous.at)) previous=central;
   for (const record of state.records) {
     if (record.prefix!==prefix || record.mode==='deferred' || String(record.km??'').trim()==='') continue;
     const km=Number(record.km), at=Date.parse(record.inspected||record.exchange);
-    if (Number.isSafeInteger(km) && km>=0 && Number.isFinite(at) && (!previous || at>previous.at)) previous={km,at};
+    if (Number.isSafeInteger(km) && km>=0 && Number.isFinite(at) && eligible({at}) && (!previous || at>=previous.at)) previous={km,at};
   }
   return previous;
 }
@@ -684,47 +693,58 @@ function checkOdometer() {
   const previous=latestOdometer(prefix);
   const difference=previous ? fields.km.valueAsNumber-previous.km : NaN;
   const reference=byId('odometer-reference');
-  const referenceText=previous ? 'Última leitura: '+new Intl.NumberFormat('pt-BR').format(previous.km)+' km' :
+  const referenceText=previous ? (previous.replacement?'Odômetro de entrada: ':'Última leitura: ')+new Intl.NumberFormat('pt-BR').format(previous.km)+' km' :
     window.checklistCloud?.vehicle ? 'Sem leitura anterior disponível neste aparelho.' : '';
   if (reference.textContent!==referenceText) reference.textContent=referenceText;
   reference.hidden=!referenceText;
   const formatKm=km=>km.toLocaleString('pt-BR');
-  const message=difference<0 ? 'Leitura menor que a anterior. Confira o painel. A última leitura foi '+formatKm(previous.km)+' km.' :
+  const blocked=difference<0 || difference>1000;
+  const message=difference>1000 ? 'A leitura aumentou '+formatKm(difference)+' km. O máximo permitido é 1.000 km acima da leitura de referência ('+formatKm(previous.km)+' km). Confira o painel da viatura.' :
+    difference<0 ? 'Leitura menor que a anterior. Confira o painel. A última leitura foi '+formatKm(previous.km)+' km.' :
     difference>200 ? 'Atenção: '+formatKm(difference)+' km de diferença. Você digitou '+formatKm(fields.km.valueAsNumber)+' km. A leitura anterior foi '+formatKm(previous.km)+' km. Confira o número no painel da viatura.' : '';
   const notice=byId('odometer-notice');
   if (notice.textContent!==message) notice.textContent=message;
   notice.hidden=!message;
-  fields.km.setCustomValidity(difference<0?message:'');
-  return {difference,message,key:JSON.stringify([prefix,previous?.km,fields.km.valueAsNumber])};
+  fields.km.setCustomValidity(blocked?message:'');
+  return {difference,message,blocked,key:JSON.stringify([prefix,previous?.km,fields.km.valueAsNumber])};
 }
 const odometerDialog=byId('odometer-confirm-dialog');
-let confirmedOdometer, pendingOdometer, saveAfterOdometer;
+let confirmedOdometer, pendingOdometer, saveAfterOdometer, odometerPromptTimer;
 function askOdometerConfirmation(reading, resumeSave=false) {
   if (odometerDialog.open) return;
   pendingOdometer=reading.key;
   saveAfterOdometer=resumeSave;
+  byId('odometer-confirm-title').textContent=reading.blocked?'Quilometragem bloqueada':'Confira o odômetro';
+  byId('odometer-confirm-accept').hidden=reading.blocked;
   byId('odometer-confirm-message').textContent=reading.message;
   odometerDialog.returnValue='';
   odometerDialog.showModal();
 }
 odometerDialog.addEventListener('close',()=>{
   const reading=checkOdometer();
-  if (odometerDialog.returnValue==='confirm' && reading.key===pendingOdometer) {
+  if (odometerDialog.returnValue==='confirm' && !reading.blocked && reading.key===pendingOdometer) {
     confirmedOdometer=reading.key;
     if (saveAfterOdometer) handover.requestSubmit();
   } else if (!byId('troca').hidden) fields.km.focus();
 });
-handover.addEventListener('reset',()=>{confirmedOdometer=undefined;pendingOdometer=undefined;});
-fields.km.addEventListener('input',()=>{
+handover.addEventListener('reset',()=>{
+  clearTimeout(odometerPromptTimer);
   confirmedOdometer=undefined;
-  checkOdometer();
+  pendingOdometer=undefined;
 });
-fields.km.addEventListener('change',()=>{
+function promptForOdometer(){
+  clearTimeout(odometerPromptTimer);
   const reading=checkOdometer();
-  if (reading.difference>200 && reading.key!==confirmedOdometer && !document.querySelector('dialog[open]')) {
+  if (reading.difference>200 && reading.key!==confirmedOdometer && !byId('troca').hidden && !document.querySelector('dialog[open]')) {
     askOdometerConfirmation(reading);
   }
+}
+fields.km.addEventListener('input',()=>{
+  confirmedOdometer=undefined;
+  clearTimeout(odometerPromptTimer);
+  if(checkOdometer().difference>200) odometerPromptTimer=setTimeout(promptForOdometer,800);
 });
+fields.km.addEventListener('change',promptForOdometer);
 handover.onsubmit=event=>{
   event.preventDefault();
   if (window.checklistCloud?.isEngineerPreview || !checkDailyDraftWindow() || updateDailyCooldown()) return;
@@ -743,7 +763,7 @@ handover.onsubmit=event=>{
   });
   if(results.some(item=>isNonconforming(item.value)&&!item.note))return alert('Informe o motivo de cada não conformidade.');
   const odometer=checkOdometer();
-  if (odometer.difference<0) { fields.km.reportValidity(); return; }
+  if (odometer.blocked) { fields.km.reportValidity(); return; }
   if (odometer.difference>200 && odometer.key!==confirmedOdometer) {
     askOdometerConfirmation(odometer,true);
     return;
