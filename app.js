@@ -204,12 +204,12 @@ function refresh() {
           editingVehicle=target.prefix;fleet.elements.prefix.value=target.prefix;fleet.elements.prefix.readOnly=true;
           fleet.elements.plate.value=target.plate||'';fleet.elements.vehicleEmail.value=target.email||'';window.ChecklistMileageUI?.fill(target);
           byId('decoded').textContent=decode(target.prefix);byId('fleet-save').textContent='Salvar alterações';byId('fleet-cancel').hidden=false;
-          if(reserve) window.ChecklistMileageUI.openReserve(target);
+          if(reserve) window.ChecklistMileageUI?.openReserve(target);
           else fleet.elements.vehicleEmail.focus();
         };
         edit.onclick=()=>openVehicle();
         entry.append(' ',edit);
-        if(target.active && window.ChecklistMileageUI){
+        if(target.active){
           const reserve=document.createElement('button');
           reserve.type='button';
           const reserveActive=target.odometerChanges?.at(-1)?.kind==='reserve';
