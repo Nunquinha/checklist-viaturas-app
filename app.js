@@ -200,13 +200,28 @@ function refresh() {
         email.textContent=target.email?'E-mail da VTR: '+target.email:'E-mail da VTR ainda não vinculado';
         entry.querySelector('p').after(email);
         edit.type='button';edit.textContent='Editar viatura';
-        edit.onclick=()=>{
+        const openVehicle=(reserve=false)=>{
           editingVehicle=target.prefix;fleet.elements.prefix.value=target.prefix;fleet.elements.prefix.readOnly=true;
           fleet.elements.plate.value=target.plate||'';fleet.elements.vehicleEmail.value=target.email||'';window.ChecklistMileageUI?.fill(target);
           byId('decoded').textContent=decode(target.prefix);byId('fleet-save').textContent='Salvar alterações';byId('fleet-cancel').hidden=false;
-          fleet.elements.vehicleEmail.focus();
+          if(reserve) window.ChecklistMileageUI.openReserve(target);
+          else fleet.elements.vehicleEmail.focus();
         };
+        edit.onclick=()=>openVehicle();
         entry.append(' ',edit);
+        if(target.active && window.ChecklistMileageUI){
+          const reserve=document.createElement('button');
+          reserve.type='button';
+          const reserveActive=target.odometerChanges?.at(-1)?.kind==='reserve';
+          reserve.textContent=reserveActive?'Retorno da titular':'Viatura reserva';
+          if(reserveActive){
+            const status=document.createElement('p');
+            status.textContent='Viatura reserva em uso';
+            email.after(status);
+          }
+          reserve.onclick=()=>openVehicle(true);
+          entry.append(' ',reserve);
+        }
       }
     });
     if(area==='items')byId(area).querySelectorAll('details').forEach((entry,index)=>{
@@ -269,7 +284,7 @@ fleet.onsubmit=event=>{
   let kmBudget,odometerChanges;
   try{
     kmBudget=window.ChecklistMileageUI.read();
-    odometerChanges=window.ChecklistMileageUI.readReplacement(state.vehicles.find(vehicle=>vehicle.prefix===editingVehicle));
+    odometerChanges=window.ChecklistMileageUI.readReplacement(state.vehicles.find(vehicle=>vehicle.prefix===editingVehicle),plate);
   }catch(error){return alert(error.message)}
   const vehicles=editingVehicle?state.vehicles.map(vehicle=>vehicle.prefix===editingVehicle?{...vehicle,email,plate,kmBudget,...(odometerChanges?{odometerChanges}:{})}:vehicle):[...state.vehicles,{prefix,email,plate,kmBudget,active:true}];
   if(save({...state,vehicles})){resetFleet();refresh();byId('notice').textContent='Cadastro da viatura salvo no aparelho. Aguarde a confirmação de sincronização.';}

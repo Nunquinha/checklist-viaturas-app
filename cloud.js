@@ -546,7 +546,8 @@
           if (!vehicle.odometerChanges?.length) continue;
           const confirmed=saved.vehicles.find(row=>row.prefix===vehicle.prefix)?.odometerChanges;
           if (confirmed?.length!==vehicle.odometerChanges.length || !vehicle.odometerChanges.every((change,index)=>
-            confirmed[index].at===change.at && confirmed[index].exitKm===change.exitKm && confirmed[index].entryKm===change.entryKm)) {
+            confirmed[index].at===change.at && confirmed[index].exitKm===change.exitKm && confirmed[index].entryKm===change.entryKm &&
+            confirmed[index].kind===change.kind && confirmed[index].titularPlate===change.titularPlate)) {
             throw Error('A base não confirmou a troca de veículo. A cópia deste aparelho foi preservada.');
           }
         }
