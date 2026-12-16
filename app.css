@@ -148,3 +148,8 @@
 #odometer-confirm-dialog .actions{display:grid;gap:8px}
 #odometer-confirm-dialog .primary{margin:0}
 #odometer-confirm-dialog{border-top:5px solid #c38a12}
+
+#reserve-dialog{width:min(480px,calc(100% - 32px));max-height:90dvh;overflow:auto;padding:24px;border-radius:16px}
+#reserve-dialog h2{margin-top:0}
+#reserve-dialog .primary{margin:0}
+#reserve-error{color:#9d2424}

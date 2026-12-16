@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#202e25">
 <link rel="manifest" href="manifest.webmanifest">
 <title>DER · Checklist de viaturas</title>
-<link rel="stylesheet" href="app.css?v=v100">
+<link rel="stylesheet" href="app.css?v=v101">
 <div class="shell" id="shell">
 <aside class="sidebar" id="sidebar">
 <button class="menu-toggle" type="button" id="close-menu">Fechar menu</button>
@@ -116,7 +116,7 @@
 <section id="viaturas" hidden><h1>Viaturas</h1><p>Cadastre o prefixo, a placa e o e-mail usado no celular da viatura.</p>
 <article><form id="fleet"><div class="grid"><label>Prefixo<input name="prefix" placeholder="ITG-324" maxlength="7" required></label><label>Placa (opcional)<input name="plate" maxlength="8" placeholder="ABC1D23"></label></div><label>E-mail da VTR<input name="vehicleEmail" type="email" maxlength="254" autocomplete="off" placeholder="E-mail usado no celular da viatura"></label><p class="muted" id="vehicle-email-hint">Cada e-mail fica vinculado a um único prefixo.</p><p id="decoded"></p><fieldset class="km-budget"><legend>Controle de km do contrato</legend><label class="scope-choice"><input type="checkbox" id="km-budget-enabled"> Configurar limite de km deste prefixo ITG</label><div id="km-budget-fields" hidden><div class="grid"><label>Limite de km no período<input name="kmLimit" type="number" min="1" step="1" inputmode="numeric"></label><label>Odômetro no início do período<input name="kmInitial" type="number" min="0" step="1" inputmode="numeric"></label><label>Data inicial<input name="kmStart" type="date"></label><label>Data final (opcional)<input name="kmEnd" type="date"></label></div><p class="muted">Informe o limite previsto e o odômetro correspondente à data inicial. Pode usar o mês, o contrato inteiro ou um período específico. Sem data final, o controle continua até você alterar a configuração.</p></div></fieldset>
 <fieldset id="vehicle-replacement" class="km-budget" hidden>
-<legend id="vehicle-replacement-title">Troca de veículo no mesmo prefixo</legend>
+<legend>Troca de veículo no mesmo prefixo</legend>
 <label class="scope-choice"><input type="checkbox" id="vehicle-replacement-enabled"> Registrar troca de veículo</label>
 <div id="vehicle-replacement-fields" hidden>
 <div class="grid"><label>Data e hora da troca (Brasília)<input name="replacementAt" type="datetime-local"></label><label>Odômetro de saída (km)<input name="replacementExit" type="number" min="0" step="1" inputmode="numeric"></label><label>Odômetro de entrada (km)<input name="replacementEntry" type="number" min="0" step="1" inputmode="numeric"></label></div>
@@ -150,6 +150,19 @@
   <div class="actions"><button id="daily-send-retry" type="button" hidden>Tentar enviar agora</button></div>
   <form method="dialog"><button id="checklist-notice-ack" class="primary" autofocus>Entendi</button></form>
 </dialog>
+<dialog id="reserve-dialog" aria-labelledby="reserve-dialog-title">
+  <h2 id="reserve-dialog-title"></h2>
+  <form id="reserve-form">
+    <label>Placa do veículo que entra<input name="plate" maxlength="8" required autofocus></label>
+    <label>Data e hora da troca (Brasília)<input name="when" type="datetime-local" required></label>
+    <div class="grid">
+      <label>Odômetro de saída (km)<input name="exitKm" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>Odômetro de entrada (km)<input name="entryKm" type="number" min="0" step="1" inputmode="numeric" required></label>
+    </div>
+    <p id="reserve-error" role="alert" hidden></p>
+    <div class="actions"><button id="reserve-cancel" type="button">Cancelar</button><button class="primary" type="submit">Salvar troca</button></div>
+  </form>
+</dialog>
 <dialog id="odometer-confirm-dialog" aria-labelledby="odometer-confirm-title" aria-describedby="odometer-confirm-message">
   <h2 id="odometer-confirm-title">Confira o odômetro</h2>
   <p id="odometer-confirm-message"></p>
@@ -164,23 +177,23 @@
 <div class="actions"><button type="button" id="signature-cancel">Cancelar</button><button type="button" id="signature-clear">Limpar</button><button type="button" class="primary" id="signature-confirm" disabled>Confirmar</button></div>
 </dialog>
 <dialog id="install-dialog" aria-labelledby="install-title"><h2 id="install-title">Instalar Checklist DER</h2><p id="install-instructions"></p><form method="dialog"><button>Fechar</button></form></dialog>
-<script src="mileage-budget.js?v=v100"></script>
-<script src="fleet-export.js?v=v100"></script>
-<script src="app.js?v=v100"></script>
-<script src="quinzenal.js?v=v100"></script>
-<script src="relatorios.js?v=v100"></script>
-<script src="xlsx.js?v=v100"></script>
-<script src="ocorrencias.js?v=v100"></script>
-<script src="catalog-sync.js?v=v100"></script>
-<script src="cloud.js?v=v100"></script>
-<script src="instalar.js?v=v100"></script>
-<script src="register-sw.js?v=v100"></script>
-<script src="catalog-import.js?v=v100"></script>
+<script src="mileage-budget.js?v=v101"></script>
+<script src="fleet-export.js?v=v101"></script>
+<script src="app.js?v=v101"></script>
+<script src="quinzenal.js?v=v101"></script>
+<script src="relatorios.js?v=v101"></script>
+<script src="xlsx.js?v=v101"></script>
+<script src="ocorrencias.js?v=v101"></script>
+<script src="catalog-sync.js?v=v101"></script>
+<script src="cloud.js?v=v101"></script>
+<script src="instalar.js?v=v101"></script>
+<script src="register-sw.js?v=v101"></script>
+<script src="catalog-import.js?v=v101"></script>
 </html>
 
-<script src="operators-import.js?v=v100"></script>
+<script src="operators-import.js?v=v101"></script>
 
 <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
-<script src="operators-export.js?v=v100"></script>
+<script src="operators-export.js?v=v101"></script>
 
-<script src="mileage-ui.js?v=v100"></script>
+<script src="mileage-ui.js?v=v101"></script>

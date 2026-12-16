@@ -200,14 +200,12 @@ function refresh() {
         email.textContent=target.email?'E-mail da VTR: '+target.email:'E-mail da VTR ainda não vinculado';
         entry.querySelector('p').after(email);
         edit.type='button';edit.textContent='Editar viatura';
-        const openVehicle=(reserve=false)=>{
+        edit.onclick=()=>{
           editingVehicle=target.prefix;fleet.elements.prefix.value=target.prefix;fleet.elements.prefix.readOnly=true;
           fleet.elements.plate.value=target.plate||'';fleet.elements.vehicleEmail.value=target.email||'';window.ChecklistMileageUI?.fill(target);
           byId('decoded').textContent=decode(target.prefix);byId('fleet-save').textContent='Salvar alterações';byId('fleet-cancel').hidden=false;
-          if(reserve) window.ChecklistMileageUI?.openReserve(target);
-          else fleet.elements.vehicleEmail.focus();
+          fleet.elements.vehicleEmail.focus();
         };
-        edit.onclick=()=>openVehicle();
         entry.append(' ',edit);
         if(target.active){
           const reserve=document.createElement('button');
@@ -219,7 +217,7 @@ function refresh() {
             status.textContent='Viatura reserva em uso';
             email.after(status);
           }
-          reserve.onclick=()=>openVehicle(true);
+          reserve.onclick=()=>window.ChecklistMileageUI?.openReserve(target);
           entry.append(' ',reserve);
         }
       }

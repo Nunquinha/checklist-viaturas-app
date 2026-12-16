@@ -4,8 +4,6 @@ window.ChecklistMileageUI=(()=>{
   const form=byId('fleet'),enabled=byId('km-budget-enabled'),inputs=Object.fromEntries(names.map(name=>[name,form.elements[name]]));
   const replacing=byId('vehicle-replacement-enabled');
   const replacementInputs=['replacementAt','replacementExit','replacementEntry'].map(name=>form.elements[name]);
-  const replacementTitle=byId('vehicle-replacement-title');
-  let reserveAction=null;
   function toggleReplacement(){
     byId('vehicle-replacement-fields').hidden=!replacing.checked;
     for(const input of replacementInputs) input.disabled=!(input.required=replacing.checked);
@@ -21,8 +19,6 @@ window.ChecklistMileageUI=(()=>{
   function fill(vehicle){
     byId('vehicle-replacement').hidden=!vehicle;
     const activeReserve=vehicle?.odometerChanges?.at(-1)?.kind==='reserve';
-    reserveAction=null;
-    replacementTitle.textContent='Troca de veículo no mesmo prefixo';
     replacing.closest('label').hidden=!!activeReserve;
     replacing.checked=false;
     for(const input of replacementInputs) input.value='';
@@ -35,17 +31,47 @@ window.ChecklistMileageUI=(()=>{
     inputs.kmLimit.value=value?.limit??'';inputs.kmInitial.value=value?.initial??'';
     inputs.kmStart.value=value?.start||'';inputs.kmEnd.value=value?.end||'';toggle();
   }
+  const reserveDialog=byId('reserve-dialog'), reserveForm=byId('reserve-form'), reserveError=byId('reserve-error');
+  let reserveVehicle;
+  byId('reserve-cancel').onclick=()=>reserveDialog.close();
+
   function openReserve(vehicle){
+    reserveVehicle=vehicle;
+    reserveForm.reset();
+    reserveError.hidden=true;
     const lastChange=vehicle.odometerChanges?.at(-1);
     const returning=lastChange?.kind==='reserve';
-    reserveAction=returning?'return':'reserve';
-    replacementTitle.textContent=returning?'Retorno da titular · '+vehicle.prefix:'Entrada da viatura reserva · '+vehicle.prefix;
-    replacing.closest('label').hidden=true;
-    replacing.checked=true;
-    form.elements.plate.value=returning?lastChange.titularPlate||'':'';
-    toggleReplacement();
-    form.elements.plate.focus();
+    byId('reserve-dialog-title').textContent=(returning?'Retorno da titular':'Viatura reserva')+' · '+vehicle.prefix;
+    reserveForm.elements.plate.value=returning?lastChange.titularPlate||'':'';
+    reserveDialog.showModal();
   }
+
+  reserveForm.onsubmit=event=>{
+    event.preventDefault();
+    const vehicle=state.vehicles.find(row=>row.prefix===reserveVehicle?.prefix);
+    const {plate,when,exitKm,entryKm}=Object.fromEntries(new FormData(reserveForm));
+    try{
+      if(!vehicle?.active || vehicle.plate!==reserveVehicle.plate ||
+        vehicle.odometerChanges?.at(-1)?.at!==reserveVehicle.odometerChanges?.at(-1)?.at)
+        throw Error('O cadastro mudou. Feche esta janela e abra a viatura novamente.');
+      const nextPlate=plate.trim().toUpperCase();
+      if(!nextPlate || nextPlate===(vehicle.plate||'')) throw Error('Informe a placa do veículo que está entrando.');
+      const change=validateReplacement(vehicle,when,exitKm,entryKm);
+      change.kind=vehicle.odometerChanges?.at(-1)?.kind==='reserve'?'return':'reserve';
+      if(change.kind==='reserve') change.titularPlate=vehicle.plate||'';
+      const vehicles=state.vehicles.map(row=>row===vehicle?
+        {...row,plate:nextPlate,odometerChanges:[...(row.odometerChanges||[]),change]}:row);
+      if(!save({...state,vehicles})) return;
+      reserveDialog.close();
+      if(editingVehicle===vehicle.prefix) resetFleet();
+      refresh();
+      byId('notice').textContent='Troca salva no aparelho. Aguarde a confirmação de sincronização.';
+    }catch(error){
+      reserveError.textContent=error.message;
+      reserveError.hidden=false;
+    }
+  };
+
   function read(){
     if(!enabled.checked)return null;
     const value={limit:inputs.kmLimit.value,initial:inputs.kmInitial.value,start:inputs.kmStart.value,end:inputs.kmEnd.value};
@@ -54,22 +80,19 @@ window.ChecklistMileageUI=(()=>{
   }
   function readReplacement(vehicle,plate){
     const changes=vehicle?.odometerChanges;
-    if(changes?.at(-1)?.kind==='reserve' && !reserveAction && plate!==(vehicle.plate||''))
+    if(changes?.at(-1)?.kind==='reserve' && plate!==(vehicle.plate||''))
       throw Error('Use Retorno da titular para substituir a placa enquanto a reserva estiver em uso.');
     if(!replacing.checked) return changes;
-    const [when,exit,entry]=replacementInputs.map(input=>input.value);
+    return [...(changes||[]),validateReplacement(vehicle,...replacementInputs.map(input=>input.value))];
+  }
+  function validateReplacement(vehicle,when,exit,entry){
+    const changes=vehicle?.odometerChanges;
     const at=Date.parse(when+'-03:00'), exitKm=ChecklistMileage.whole(exit), entryKm=ChecklistMileage.whole(entry);
     if(!vehicle || !Number.isFinite(at) || at>Date.now() || at<=(changes?.at(-1)?.at??0) || exitKm===null || entryKm===null)
       throw Error('Confira a data da troca e os odômetros de saída e entrada. A troca deve ser posterior à última registrada e já ter ocorrido.');
     const before=latestOdometer(vehicle.prefix,at-1);
     if(before && exitKm<before.km) throw Error('O odômetro de saída deve ser igual ou maior que a última leitura do veículo anterior.');
-    const change={at,exitKm,entryKm};
-    if(reserveAction){
-      if(!plate || plate===(vehicle.plate||'')) throw Error('Informe a placa do veículo que está entrando.');
-      change.kind=reserveAction;
-      if(reserveAction==='reserve') change.titularPlate=vehicle.plate||'';
-    }
-    return [...(changes||[]),change];
+    return {at,exitKm,entryKm};
   }
   function dailyDisplay(row){
     const value=ChecklistMileage.dailyAllowance(row);
