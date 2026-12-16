@@ -46,10 +46,13 @@ window.ChecklistMileageUI=(()=>{
     reserveDialog.showModal();
   }
 
-  reserveForm.onsubmit=event=>{
+  reserveForm.onsubmit=async event=>{
     event.preventDefault();
     const vehicle=state.vehicles.find(row=>row.prefix===reserveVehicle?.prefix);
     const {plate,when,exitKm,entryKm}=Object.fromEntries(new FormData(reserveForm));
+    const submit=event.submitter||reserveForm.querySelector('button[type=submit]');
+    if(submit.disabled) return;
+    submit.disabled=true;
     try{
       if(!vehicle?.active || vehicle.plate!==reserveVehicle.plate ||
         vehicle.odometerChanges?.at(-1)?.at!==reserveVehicle.odometerChanges?.at(-1)?.at)
@@ -61,15 +64,17 @@ window.ChecklistMileageUI=(()=>{
       if(change.kind==='reserve') change.titularPlate=vehicle.plate||'';
       const vehicles=state.vehicles.map(row=>row===vehicle?
         {...row,plate:nextPlate,odometerChanges:[...(row.odometerChanges||[]),change]}:row);
-      if(!save({...state,vehicles})) return;
+      const cco=window.checklistCloud?.isCco;
+      if(cco) await window.checklistCloud.saveVehicleReserve(vehicle,nextPlate,change);
+      else if(!save({...state,vehicles})) return;
       reserveDialog.close();
       if(editingVehicle===vehicle.prefix) resetFleet();
       refresh();
-      byId('notice').textContent='Troca salva no aparelho. Aguarde a confirmação de sincronização.';
+      byId('notice').textContent=cco?'Troca confirmada pela base.':'Troca salva no aparelho. Aguarde a confirmação de sincronização.';
     }catch(error){
       reserveError.textContent=error.message;
       reserveError.hidden=false;
-    }
+    }finally{submit.disabled=false;}
   };
 
   function read(){

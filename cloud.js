@@ -150,11 +150,13 @@
   const active = () => Boolean(session?.token && (session.expires>Date.now() ||
     (session.user.role==='vehicle' && session.expires===null)));
   const readingOnly = () => ['viewer','engineer'].includes(session?.user.role);
+  const isCco = () => session?.user.role==='cco';
   const isVehicleSession = () => session?.user.role==='vehicle';
   const catalogPages = ['viaturas','cadastros','operadores','km-saldo'];
   const canEditCatalog = () => Boolean(session?.user.admin || session?.user.role==='engineer');
   const canOpen = page => {
     if (!active()) return false;
+    if (isCco()) return page==='viaturas';
     if (isVehicleSession()) return ['troca','quinzenal','ocorrencias'].includes(page);
     if (page==='acessos') return Boolean(session.user.owner);
     if (readingOnly()) return ['historico','historico-quinzenal'].includes(page) ||
@@ -291,9 +293,20 @@
 
   window.checklistCloud = {
     enabled:true,canOpen,persist,schedule,showAccess,recordSaved,
-    get canReport(){ return active() && !isVehicleSession(); },
-    get canExportExcel(){ return active() && !isVehicleSession(); },
-    get canReadHistory(){ return active() && !isVehicleSession(); },
+    get isCco(){ return active() && isCco(); },
+    async saveVehicleReserve(vehicle,plate,change) {
+      if (!active() || !isCco()) throw Error('Entre com um acesso CCO.');
+      const key=suffix();
+      const catalog=await rpc('saveVehicleReserve',{
+        prefix:vehicle.prefix,plate,expectedPlate:vehicle.plate||'',expectedAt:vehicle.odometerChanges?.at(-1)?.at??null,
+        at:change.at,exitKm:change.exitKm,entryKm:change.entryKm
+      });
+      if (key!==suffix() || !active()) throw Error('A conta mudou durante a troca.');
+      if (catalog.version>=state.version) applyCcoCatalog(catalog);
+    },
+    get canReport(){ return active() && !isVehicleSession() && !isCco(); },
+    get canExportExcel(){ return active() && !isVehicleSession() && !isCco(); },
+    get canReadHistory(){ return active() && !isVehicleSession() && !isCco(); },
     get canCorrectOdometer(){ return active() && Boolean(session.user.owner || session.user.odometerEditor); },
     async correctOdometer(record,km,reason) {
       const key=suffix();
@@ -320,7 +333,7 @@
       await removeEvidence('inspections',[id]);
     },
     get isEngineerPreview(){ return active() && session.user.role==='engineer'; },
-    get canFileIncident(){ return active() && !readingOnly(); },
+    get canFileIncident(){ return active() && !readingOnly() && !isCco(); },
     get vehicle(){ return active() ? session.user.prefix : null; },
     get storageSuffix(){ return suffix(); }
   };
@@ -341,6 +354,7 @@
     byId('daily-receipt-status').textContent = '';
     session = next;
     logoutButton.hidden = isVehicleSession();
+    document.body.classList.toggle('cco-session',isCco());
     byId('export-pending-catalog').hidden = !active() || !canEditCatalog();
     requestedUpdate=0;
     updateBanner.hidden=true;
@@ -383,10 +397,10 @@
     renderChecks();
     for (const section of document.querySelectorAll('main > section')) section.hidden = true;
     if (active()) {
-      const roles = {owner:'Administração',manager:'Gestão',viewer:'Consulta',engineer:'Engenheiro'};
+      const roles = {owner:'Administração',manager:'Gestão',viewer:'Consulta',engineer:'Engenheiro',cco:'CCO'};
       byId('cloud-identity').textContent = [roles[session.user.role],session.user.prefix].filter(Boolean).join(' · ');
       byId('cloud-status').textContent = 'Aguardando sincronização';
-      page(readingOnly()?'historico':'troca');
+      page(isCco()?'viaturas':readingOnly()?'historico':'troca');
       restorePendingReceipt();
       schedule();
     }
@@ -441,6 +455,13 @@
     };
     button.hidden=false;
     return true;
+  }
+
+  function applyCcoCatalog(catalog) {
+    const next={...blank(),...catalog,catalogLoaded:true};
+    write(next);
+    state=next;
+    refresh();
   }
 
   async function sync() {
@@ -501,6 +522,11 @@
         localStorage.setItem(SESSION_KEY,JSON.stringify(updated));
         changeSession(updated);
         again = true;
+        return;
+      }
+      if (isCco()) {
+        if (central && central.version>=state.version) applyCcoCatalog(central);
+        updateStatus('Dados sincronizados');
         return;
       }
       if (renewedSession || Boolean(session.user.odometerEditor)!==Boolean(user.odometerEditor)) {
@@ -725,7 +751,7 @@
       const row = document.createElement('div');
       const details = document.createElement('p');
       const revoke = document.createElement('button');
-      const labels = {manager:'Gestão',viewer:'Consulta e relatórios',engineer:'Engenheiro'};
+      const labels = {manager:'Gestão',viewer:'Consulta e relatórios',engineer:'Engenheiro',cco:'CCO · Viatura reserva'};
       details.textContent = entry.email+' · '+labels[entry.role]+
         (entry.prefix?' · '+entry.prefix:' · Toda a frota')+(entry.odometerEditor?' · Pode corrigir odômetro':'');
       revoke.textContent = 'Revogar';
@@ -751,7 +777,10 @@
   }
   accessForm.elements.role.onchange = () => {
     const scope = byId('access-scope');
-    scope.hidden = accessForm.elements.role.value==='manager';
+    scope.hidden = ['manager','cco'].includes(accessForm.elements.role.value);
+    const odometerEditor=accessForm.elements.odometerEditor;
+    odometerEditor.disabled=accessForm.elements.role.value==='cco';
+    odometerEditor.closest('label').hidden=odometerEditor.disabled;
     scope.querySelector('select').disabled = scope.hidden;
   };
   accessForm.onsubmit = async event => {

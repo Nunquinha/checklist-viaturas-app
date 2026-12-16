@@ -206,7 +206,10 @@ function refresh() {
           byId('decoded').textContent=decode(target.prefix);byId('fleet-save').textContent='Salvar alterações';byId('fleet-cancel').hidden=false;
           fleet.elements.vehicleEmail.focus();
         };
-        entry.append(' ',edit);
+        if(window.checklistCloud?.isCco){
+          entry.querySelector('[data-index]').remove();
+          email.remove();
+        }else entry.append(' ',edit);
         if(target.active){
           const reserve=document.createElement('button');
           reserve.type='button';
