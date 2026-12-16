@@ -155,3 +155,4 @@
 #reserve-error{color:#9d2424}
 
 .cco-session .fleet-admin-only{display:none}
+#reserve-dialog label small{display:block;margin-top:4px;line-height:1.35;font-weight:400}

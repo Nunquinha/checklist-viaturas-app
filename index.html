@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#202e25">
 <link rel="manifest" href="manifest.webmanifest">
 <title>DER · Checklist de viaturas</title>
-<link rel="stylesheet" href="app.css?v=v102">
+<link rel="stylesheet" href="app.css?v=v103">
 <div class="shell" id="shell">
 <aside class="sidebar" id="sidebar">
 <button class="menu-toggle" type="button" id="close-menu">Fechar menu</button>
@@ -156,8 +156,8 @@
     <label>Placa do veículo que entra<input name="plate" maxlength="8" required autofocus></label>
     <label>Data e hora da troca (Brasília)<input name="when" type="datetime-local" required></label>
     <div class="grid">
-      <label>Odômetro de saída (km)<input name="exitKm" type="number" min="0" step="1" inputmode="numeric" required></label>
-      <label>Odômetro de entrada (km)<input name="entryKm" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>Odômetro de saída (km)<input name="exitKm" type="number" min="0" step="1" inputmode="numeric" aria-describedby="reserve-exitKm-help" required><small id="reserve-exitKm-help" class="muted"></small></label>
+      <label>Odômetro de entrada (km)<input name="entryKm" type="number" min="0" step="1" inputmode="numeric" aria-describedby="reserve-entryKm-help" required><small id="reserve-entryKm-help" class="muted"></small></label>
     </div>
     <p id="reserve-error" role="alert" hidden></p>
     <div class="actions"><button id="reserve-cancel" type="button">Cancelar</button><button class="primary" type="submit">Salvar troca</button></div>
@@ -177,23 +177,23 @@
 <div class="actions"><button type="button" id="signature-cancel">Cancelar</button><button type="button" id="signature-clear">Limpar</button><button type="button" class="primary" id="signature-confirm" disabled>Confirmar</button></div>
 </dialog>
 <dialog id="install-dialog" aria-labelledby="install-title"><h2 id="install-title">Instalar Checklist DER</h2><p id="install-instructions"></p><form method="dialog"><button>Fechar</button></form></dialog>
-<script src="mileage-budget.js?v=v102"></script>
-<script src="fleet-export.js?v=v102"></script>
-<script src="app.js?v=v102"></script>
-<script src="quinzenal.js?v=v102"></script>
-<script src="relatorios.js?v=v102"></script>
-<script src="xlsx.js?v=v102"></script>
-<script src="ocorrencias.js?v=v102"></script>
-<script src="catalog-sync.js?v=v102"></script>
-<script src="cloud.js?v=v102"></script>
-<script src="instalar.js?v=v102"></script>
-<script src="register-sw.js?v=v102"></script>
-<script src="catalog-import.js?v=v102"></script>
+<script src="mileage-budget.js?v=v103"></script>
+<script src="fleet-export.js?v=v103"></script>
+<script src="app.js?v=v103"></script>
+<script src="quinzenal.js?v=v103"></script>
+<script src="relatorios.js?v=v103"></script>
+<script src="xlsx.js?v=v103"></script>
+<script src="ocorrencias.js?v=v103"></script>
+<script src="catalog-sync.js?v=v103"></script>
+<script src="cloud.js?v=v103"></script>
+<script src="instalar.js?v=v103"></script>
+<script src="register-sw.js?v=v103"></script>
+<script src="catalog-import.js?v=v103"></script>
 </html>
 
-<script src="operators-import.js?v=v102"></script>
+<script src="operators-import.js?v=v103"></script>
 
 <script src="vendor/jspdf-4.2.1.umd.min.js"></script>
-<script src="operators-export.js?v=v102"></script>
+<script src="operators-export.js?v=v103"></script>
 
-<script src="mileage-ui.js?v=v102"></script>
+<script src="mileage-ui.js?v=v103"></script>

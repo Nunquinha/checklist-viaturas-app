@@ -42,6 +42,12 @@ window.ChecklistMileageUI=(()=>{
     const lastChange=vehicle.odometerChanges?.at(-1);
     const returning=lastChange?.kind==='reserve';
     byId('reserve-dialog-title').textContent=(returning?'Retorno da titular':'Viatura reserva')+' · '+vehicle.prefix;
+    byId('reserve-exitKm-help').textContent=returning
+      ? 'Leitura no painel da reserva ao sair de operação.'
+      : 'Leitura no painel da titular ao sair de operação.';
+    byId('reserve-entryKm-help').textContent=returning
+      ? 'Leitura no painel da titular ao voltar à operação.'
+      : 'Leitura no painel da reserva ao entrar em operação.';
     reserveForm.elements.plate.value=returning?lastChange.titularPlate||'':'';
     reserveDialog.showModal();
   }
